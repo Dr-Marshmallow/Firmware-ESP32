@@ -1,0 +1,12 @@
+.pio/
+.vscode/*
+!.vscode/extensions.json
+/snapshots/
+# Credenziali locali: mai nel repository
+include/secrets.h
+*.log
+
+# Programma per Windows
+companion/.venv/
+companion/config.toml
+__pycache__/
