@@ -9,6 +9,7 @@
 #include <cstring>
 #include <string>
 
+#include "../support/FakeChannel.h"
 #include "../support/FakeHal.h"
 #include "AppContext.h"
 #include "AppManager.h"
@@ -26,12 +27,15 @@ bool pressed = false;
 
 FakeHal hal;
 Settings settings(hal);
-AppContext context{hal, settings};
+FakeChannel channel;
+PcLink pc(channel);
+AppContext context{hal, settings, pc};
 Shell shell;
 AppManager apps(kApps, kAppCount, context, shell);
 
 void run(uint32_t ms) {
     for (const uint32_t end = now + ms; now < end; now += 5) {
+        pc.update(now);
         apps.update(now);
         lv_timer_handler();
     }
@@ -151,6 +155,79 @@ void test_brightness_slider_applies_and_saves_on_exit() {
     TEST_ASSERT_EQUAL(preview, hal.stored["brightness"]);
 }
 
+/// Simula il programma sul PC, che invia lo stato ogni secondo.
+void pcSends(const std::string& extra = "", int volume = 40) {
+    channel.receive("{\"t\":\"state\",\"cpu\":23,\"ram\":58,\"temp\":47,\"vol\":" +
+                    std::to_string(volume) + ",\"mute\":false,\"bri\":70}\n" + extra);
+    run(100);
+}
+
+void test_pc_deck_waits_for_the_pc() {
+    run(PcLink::kTimeoutMs + 100);
+    tapLabel("PC Deck");
+    snapshot("pc-deck-waiting");
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(findLabel("In attesa del PC")));
+    pcSends();
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(findLabel("In attesa del PC")));
+    run(PcLink::kTimeoutMs);
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(findLabel("In attesa del PC")));
+}
+
+void test_pc_deck_shows_state_and_sends_controls() {
+    tapLabel("PC Deck");
+    pcSends();
+    snapshot("pc-deck-controls");
+    TEST_ASSERT_NOT_NULL(findLabel("Volume: 40%"));
+    TEST_ASSERT_NOT_NULL(findLabel("Luminosità: 70%"));
+    TEST_ASSERT_NOT_NULL(findLabel("47 °C"));
+
+    channel.sent.clear();
+    tapLabel(LV_SYMBOL_VOLUME_MAX);
+    TEST_ASSERT_EQUAL_STRING("{\"t\":\"mute\",\"v\":true}\n", channel.sent.c_str());
+
+    // Dopo un tocco il cursore non torna indietro per uno stato precedente del PC.
+    channel.sent.clear();
+    lv_area_t area;
+    lv_obj_t* slider = lv_obj_get_sibling(lv_obj_get_parent(findLabel(LV_SYMBOL_VOLUME_MAX)), -1);
+    lv_obj_get_coords(slider, &area);
+    tap((area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2);
+    TEST_ASSERT_NOT_NULL(std::strstr(channel.sent.c_str(), "{\"t\":\"volume\",\"v\":"));
+    TEST_ASSERT_NULL(findLabel("Volume: 40%"));
+    pcSends();
+    TEST_ASSERT_NULL(findLabel("Volume: 40%"));
+    run(1500);
+    pcSends("", 33);
+    TEST_ASSERT_NOT_NULL(findLabel("Volume: 33%"));
+}
+
+void test_pc_deck_launches_apps_and_shows_errors() {
+    tapLabel("PC Deck");
+    pcSends("{\"t\":\"apps\",\"names\":[\"Browser\",\"Esplora file\",\"Blocco note\",\"Calcolatrice\"]}\n");
+    tapLabel("App");
+    snapshot("pc-deck-apps");
+    channel.sent.clear();
+    tapLabel("Blocco note");
+    TEST_ASSERT_EQUAL_STRING("{\"t\":\"launch\",\"v\":2}\n", channel.sent.c_str());
+    pcSends("{\"t\":\"error\",\"text\":\"Blocco note non si avvia\"}\n");
+    lv_obj_t* notice = findLabel("non si avvia");
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(notice));
+    run(4200);
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(notice));
+}
+
+void test_pc_deck_shows_claude_limits() {
+    tapLabel("PC Deck");
+    pcSends(
+        "{\"t\":\"claude\",\"error\":\"\",\"session\":{\"pct\":6,\"reset\":\"19:50, tra 4h 26m\"},"
+        "\"week\":{\"pct\":63,\"reset\":\"dom 10:00, tra 4g 18h\"}}\n");
+    tapLabel("Claude");
+    snapshot("pc-deck-claude");
+    TEST_ASSERT_NOT_NULL(findLabel("6%"));
+    TEST_ASSERT_NOT_NULL(findLabel("Reset: dom 10:00, tra 4g 18h"));
+    pcSends("{\"t\":\"claude\",\"error\":\"Accesso a Claude scaduto\"}\n");
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(findLabel("Accesso a Claude scaduto")));
+}
+
 void test_display_test_shows_touch_position() {
     tapLabel("Test schermo");
     touch(60, 250);
@@ -163,6 +240,10 @@ int main() {
     RUN_TEST(test_home_lists_every_app);
     RUN_TEST(test_every_app_opens_and_closes);
     RUN_TEST(test_brightness_slider_applies_and_saves_on_exit);
+    RUN_TEST(test_pc_deck_waits_for_the_pc);
+    RUN_TEST(test_pc_deck_shows_state_and_sends_controls);
+    RUN_TEST(test_pc_deck_launches_apps_and_shows_errors);
+    RUN_TEST(test_pc_deck_shows_claude_limits);
     RUN_TEST(test_display_test_shows_touch_position);
     return UNITY_END();
 }

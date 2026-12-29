@@ -62,5 +62,5 @@ Il test `test_ui` apre e chiude da solo ogni app registrata.
 - **Usa i servizi di `AppContext`**, non i driver: l'app resta provabile sul PC. Se manca
   una funzione hardware, aggiungila a `Hal`, a `DeviceHal` e a `FakeHal`.
 - L'app esiste solo mentre è aperta. Ciò che deve continuare a funzionare in sottofondo è
-  un servizio di `AppContext`.
+  un servizio di `AppContext`, come `PcLink`.
 - Per i testi usa i font `ui_font_*`, che comprendono le lettere accentate.

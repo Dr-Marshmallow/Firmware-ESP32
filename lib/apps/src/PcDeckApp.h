@@ -1,0 +1,85 @@
+#pragma once
+
+#include <lvgl.h>
+
+#include <array>
+
+#include "App.h"
+#include "AppContext.h"
+
+/**
+ * Controlla il PC: volume, luminosità, stato, avvio di applicazioni e limiti
+ * di Claude. I dati arrivano dal programma `companion` attraverso PcLink.
+ */
+class PcDeckApp : public App {
+public:
+    explicit PcDeckApp(AppContext& context) : pc_(context.pc) {}
+
+    void onStart(lv_obj_t* parent) override;
+    void onTick(uint32_t nowMs) override;
+
+private:
+    /// Cursore che invia al PC il valore scelto, senza inviarne troppi al secondo.
+    struct Slider {
+        lv_obj_t* label = nullptr;
+        lv_obj_t* slider = nullptr;
+        const char* name = "";
+        bool (PcLink::*send)(int) = nullptr;
+        bool touched = false;      ///< Appena mosso: i valori del PC sono ancora vecchi.
+        uint32_t touchedMs = 0;
+        int pending = kUnknown;    ///< Valore ancora da inviare.
+        uint32_t sentMs = 0;
+    };
+
+    /// Riga con nome, valore e barra.
+    struct Meter {
+        lv_obj_t* value = nullptr;
+        lv_obj_t* bar = nullptr;
+        lv_obj_t* note = nullptr;
+    };
+
+    void buildControls(lv_obj_t* page);
+    void buildClaude(lv_obj_t* page);
+    void rebuildApps();
+
+    void createSlider(Slider& slider, lv_obj_t* parent, const char* name,
+                      bool (PcLink::*send)(int));
+    void updateSlider(Slider& slider, int value, uint32_t nowMs);
+    void showSlider(const Slider& slider, int value);
+
+    static Meter createMeter(lv_obj_t* parent, const char* name, bool withNote);
+    static void showMeter(const Meter& meter, int value, const char* unit);
+
+    void showState(uint32_t nowMs);
+    void showClaude();
+    void showNotice(const char* text, uint32_t nowMs);
+
+    static void onSliderChanged(lv_event_t* event);
+    static void onMuteClicked(lv_event_t* event);
+    static void onAppClicked(lv_event_t* event);
+
+    PcLink& pc_;
+
+    lv_obj_t* tabs_ = nullptr;
+    lv_obj_t* waiting_ = nullptr;
+    lv_obj_t* notice_ = nullptr;
+    uint32_t noticeMs_ = 0;
+
+    Slider volume_;
+    Slider brightness_;
+    lv_obj_t* muteIcon_ = nullptr;
+    Meter cpu_;
+    Meter ram_;
+    Meter temperature_;
+
+    lv_obj_t* appsPage_ = nullptr;
+
+    lv_obj_t* claudeError_ = nullptr;
+    Meter session_;
+    Meter week_;
+
+    uint32_t stateRevision_ = 0;
+    uint32_t appsRevision_ = 0;
+    uint32_t claudeRevision_ = 0;
+    uint32_t errorRevision_ = 0;
+};

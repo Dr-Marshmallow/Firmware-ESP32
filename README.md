@@ -5,9 +5,12 @@ touch capacitivo). Una schermata principale mostra le applicazioni installate.
 
 | App | Funzione |
 |---|---|
+| **PC Deck** | Volume e luminosità del PC, CPU, RAM e temperatura, avvio di applicazioni, limiti di Claude |
 | **Impostazioni** | Luminosità del display della scheda |
 | **Sistema** | Versione del firmware, memoria, batteria |
 | **Test schermo** | Verifica di colori e tocco |
+
+PC Deck richiede il programma per Windows in [`companion`](companion/README.md).
 
 ## Compilare e caricare
 
@@ -21,16 +24,19 @@ pio device monitor      # mostra i log
 pio test -e native      # esegue i test sul PC, senza scheda (serve GCC)
 ```
 
-Se la scheda non viene riconosciuta, tieni premuto BOOT mentre la colleghi.
+Prima di caricare chiudi il programma PC Deck, che occupa la porta USB. Se la scheda non
+viene riconosciuta, tieni premuto BOOT mentre la colleghi.
 
 ## Struttura
 
 ```text
-src/            avvio e driver della scheda (display, touch, memoria)
+src/            avvio e driver della scheda (display, touch, USB, memoria)
 lib/app_core/   ciclo di vita delle applicazioni
 lib/apps/       applicazioni e loro registro
 lib/ui/         schermata principale, cornice comune e font
 lib/hal/        interfaccia verso l'hardware e impostazioni
+lib/pc_link/    collegamento con il PC
+companion/      programma per Windows
 test/           test eseguiti sul PC
 docs/           documentazione
 ```
@@ -40,6 +46,7 @@ compresa.
 
 - [Aggiungere un'applicazione](docs/nuova-app.md)
 - [Hardware e piedinatura](docs/hardware.md)
+- [Protocollo tra scheda e PC](docs/protocollo-pc-deck.md)
 
 ## Sviluppo
 

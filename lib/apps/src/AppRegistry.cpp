@@ -3,11 +3,13 @@
 #include <lvgl.h>
 
 #include "DisplayTestApp.h"
+#include "PcDeckApp.h"
 #include "SettingsApp.h"
 #include "SystemInfoApp.h"
 
 // Per aggiungere un'applicazione basta una riga qui: vedi docs/nuova-app.md.
 const AppDescriptor kApps[] = {
+    {"pc-deck", "PC Deck", LV_SYMBOL_KEYBOARD, makeApp<PcDeckApp>},
     {"settings", "Impostazioni", LV_SYMBOL_SETTINGS, makeApp<SettingsApp>},
     {"system-info", "Sistema", LV_SYMBOL_LIST, makeApp<SystemInfoApp>},
     {"display-test", "Test schermo", LV_SYMBOL_EYE_OPEN, makeApp<DisplayTestApp>},

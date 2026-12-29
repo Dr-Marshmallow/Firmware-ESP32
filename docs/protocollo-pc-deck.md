@@ -1,0 +1,32 @@
+# Protocollo tra scheda e PC
+
+La scheda e il programma `companion` si scambiano messaggi JSON sulla porta seriale USB,
+uno per riga, in UTF-8. Ogni messaggio ha il campo `t` (tipo).
+
+Sulla stessa porta passano i log del firmware: chi riceve ignora le righe che non
+iniziano con `{`, quelle non valide e i tipi che non conosce. Una riga ha al massimo
+1023 byte.
+
+## Dalla scheda al PC
+
+| Messaggio | Significato |
+|---|---|
+| `{"t":"hello","v":1}` | Richiede tutti i dati. Inviato finché il PC non risponde. `v` è la versione del protocollo. |
+| `{"t":"volume","v":40}` | Imposta il volume, da 0 a 100. |
+| `{"t":"mute","v":true}` | Attiva o disattiva il muto. |
+| `{"t":"brightness","v":70}` | Imposta la luminosità, da 0 a 100. |
+| `{"t":"launch","v":2}` | Avvia l'applicazione in posizione 2, contando da 0. |
+
+La scheda non invia mai comandi o percorsi: indica solo una posizione nell'elenco
+`config.toml` del PC. Una scheda compromessa non può quindi avviare altro.
+
+## Dal PC alla scheda
+
+| Messaggio | Significato |
+|---|---|
+| `{"t":"state","cpu":12,"ram":58,"temp":47,"vol":40,"mute":false,"bri":70}` | Stato del PC, inviato ogni secondo. Un valore non disponibile è `null`. |
+| `{"t":"apps","names":["Browser","Calcolatrice"]}` | Applicazioni avviabili, al massimo 12. |
+| `{"t":"claude","error":"","session":{"pct":6,"reset":"19:50, tra 4h 25m"},"week":{…}}` | Limiti del piano Claude: 5 ore e settimana. `error` non vuoto segnala che l'ultima lettura non è riuscita: i valori, se presenti, sono i precedenti. |
+| `{"t":"error","text":"…"}` | Avviso da mostrare, es. un'applicazione che non si avvia. |
+
+Se non arriva nulla per 5 secondi, la scheda considera il PC scollegato.
