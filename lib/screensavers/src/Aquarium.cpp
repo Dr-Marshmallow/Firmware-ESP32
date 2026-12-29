@@ -3,12 +3,11 @@
 #include <algorithm>
 #include <cmath>
 
+#include "Effects.h"
 #include "Rgb565.h"
 #include "assets/assets.h"
 
 namespace {
-constexpr float kPi = 3.14159265f;
-
 /// Specie e abitudini di un pesce, dal più lontano al più vicino.
 struct FishSpec {
     const Sprite* sprite;
@@ -62,15 +61,8 @@ struct Vent {
 constexpr Vent kVents[] = {{118, 292}, {34, 236}, {206, 246}};
 
 constexpr uint32_t kHazeColor = rgb565::spread(rgb565::pack(8, 92, 150));
-constexpr uint8_t kDither[4][4] = {{0, 4, 1, 5}, {6, 2, 7, 3}, {1, 5, 0, 4}, {7, 3, 6, 2}};
 constexpr int kRaySlope = 88;  // Inclinazione dei raggi, in 256esimi di pixel per riga.
 constexpr int kHorizon = 236;
-
-/// Oscillazione tra -1 e 1. Il tempo resta intero, così non perde precisione nei giorni.
-float wave(uint32_t clockMs, uint32_t periodMs, float phase) {
-    const float turn = static_cast<float>(clockMs % periodMs) / static_cast<float>(periodMs);
-    return std::sin(turn * 2 * kPi + phase);
-}
 
 /// Trama dei riflessi in 256esimi di pixel: si ripete, quindi basta il resto.
 constexpr int kCausticsWrap = kCausticsSize * 256 - 1;

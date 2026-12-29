@@ -31,7 +31,8 @@ private:
 ```
 
 `draw()` riceve i millisecondi trascorsi dal disegno precedente e restituisce `false` se
-l'immagine non è cambiata. I colori sono RGB565; `Rgb565.h` contiene i calcoli più comuni.
+l'immagine non è cambiata. I colori sono RGB565; `Rgb565.h` ed
+`Effects.h` contengono i calcoli più comuni.
 
 ## 2. Registralo
 
@@ -60,11 +61,12 @@ un'immagine di ciascuno.
 - Lo screen saver può restare acceso per giorni: non sommare il tempo in un `float`, che
   perderebbe precisione.
 
-## Grafica dell'acquario
+## Grafica di acquario e caminetto
 
-Fondale, pesci e piante sono disegnati da `tools/screensaver_art` e salvati in
+Fondali, pesci e piante sono disegnati da `tools/screensaver_art` e salvati in
 `lib/screensavers/src/assets`. Per modificarli servono Python, numpy e Pillow:
 
 ```powershell
 python tools/screensaver_art/generate.py --preview anteprima.png
+python tools/screensaver_art/generate.py hearth    # solo il caminetto
 ```

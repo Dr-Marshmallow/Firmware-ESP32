@@ -10,6 +10,15 @@ extern const uint16_t kReefPixels[76800];  ///< Colori in piena luce.
 extern const uint8_t kReefLight[76800];    ///< Quanto si vedono i riflessi.
 extern const uint8_t kCaustics[4096];      ///< Trama dei riflessi.
 
+constexpr int kHearthWidth = 240;
+constexpr int kHearthHeight = 320;
+constexpr int kTurbulenceSize = 128;
+extern const uint16_t kHearthPixels[76800];  ///< Colori in piena luce.
+extern const uint8_t kHearthSide[76800];     ///< Quanta luce viene da sinistra.
+extern const uint8_t kHearthEmbers[76800];   ///< Braci e crepe incandescenti.
+extern const uint8_t kHearthFront[76800];    ///< Ciò che copre le fiamme.
+extern const uint8_t kTurbulence[16384];    ///< Rumore ripetibile.
+
 extern const Sprite kClownfish;
 extern const Sprite kBlueTang;
 extern const Sprite kYellowTang;

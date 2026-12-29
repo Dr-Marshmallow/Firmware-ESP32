@@ -6,7 +6,7 @@ touch capacitivo). Una schermata principale mostra le applicazioni installate.
 | App | Funzione |
 |---|---|
 | **PC Deck** | Volume e luminosità del PC, CPU, RAM e temperatura, avvio di applicazioni, limiti di Claude |
-| **Screen saver** | Acquario tropicale e Game of Life a tutto schermo |
+| **Screen saver** | Acquario tropicale, caminetto e Game of Life a tutto schermo |
 | **Impostazioni** | Luminosità del display della scheda |
 | **Sistema** | Versione del firmware, memoria, batteria |
 | **Test schermo** | Verifica di colori e tocco |

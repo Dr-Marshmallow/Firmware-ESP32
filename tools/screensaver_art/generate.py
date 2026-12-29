@@ -1,8 +1,10 @@
-"""Genera la grafica dell'acquario in lib/screensavers/src/assets.
+"""Genera la grafica degli screen saver in lib/screensavers/src/assets.
 
 Uso, dalla cartella del progetto (servono numpy e Pillow, circa un minuto):
 
-    python tools/screensaver_art/generate.py [--preview FILE.png]
+    python tools/screensaver_art/generate.py [reef sprites hearth] [--preview FILE.png]
+
+Senza nomi rigenera tutto.
 """
 
 import argparse
@@ -13,11 +15,13 @@ import numpy as np
 from PIL import Image
 
 import fish
+import hearth
 import plants
 import reef
 
 ASSETS = Path(__file__).resolve().parents[2] / "lib/screensavers/src/assets"
 CAUSTICS_SIZE = 64
+TURBULENCE_SIZE = 128
 HEADER = "// Generato da tools/screensaver_art/generate.py: non modificare a mano.\n"
 
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16 - 0.47
@@ -36,6 +40,22 @@ def caustics():
     value = np.abs(1.17 - (total / 5) ** 1.4) ** 8
     rank = value.argsort(axis=None).argsort().reshape(value.shape) / value.size
     return 0.35 * rank + 0.65 * np.clip(value / np.quantile(value, 0.985), 0, 1) ** 0.8
+
+
+def turbulence():
+    """Rumore frattale ripetibile sui quattro lati, distribuito in modo uniforme in 0..1."""
+    rng = np.random.default_rng(4)
+    total = np.zeros((TURBULENCE_SIZE, TURBULENCE_SIZE))
+    axis = np.arange(TURBULENCE_SIZE) / TURBULENCE_SIZE
+    for cells, weight in ((8, 1.0), (16, 0.5), (32, 0.25)):
+        grid = rng.random((cells, cells))
+        i = np.floor(axis * cells).astype(int)
+        t = axis * cells - i
+        t = t * t * (3 - 2 * t)
+        j = (i + 1) % cells
+        rows = grid[i] * (1 - t[:, None]) + grid[j] * t[:, None]
+        total += weight * (rows[:, i] * (1 - t) + rows[:, j] * t)
+    return total.argsort(axis=None).argsort().reshape(total.shape) / total.size
 
 
 def to_rgb565(color, dither):
@@ -90,6 +110,17 @@ def write_sprites():
     return sprites
 
 
+def write_hearth():
+    color, side, embers, front = hearth.render()
+    write("hearth.cpp", HEADER + '#include "assets.h"\n\n'
+          + c_array("uint16_t", "kHearthPixels", to_rgb565(color, True), 4) + "\n"
+          + c_array("uint8_t", "kHearthSide", to_bytes(side), 2) + "\n"
+          + c_array("uint8_t", "kHearthEmbers", to_bytes(embers), 2) + "\n"
+          + c_array("uint8_t", "kHearthFront", to_bytes(front), 2) + "\n"
+          + c_array("uint8_t", "kTurbulence", to_bytes(turbulence()), 2))
+    return color
+
+
 def write_header():
     w, h = reef.WIDTH, reef.HEIGHT
     lines = [HEADER + '#pragma once\n\n#include "../Sprite.h"\n',
@@ -99,36 +130,56 @@ def write_header():
              f"extern const uint16_t kReefPixels[{w * h}];  ///< Colori in piena luce.",
              f"extern const uint8_t kReefLight[{w * h}];    ///< Quanto si vedono i riflessi.",
              f"extern const uint8_t kCaustics[{CAUSTICS_SIZE**2}];      ///< Trama dei riflessi.\n"]
+    w, h, size = hearth.WIDTH, hearth.HEIGHT, TURBULENCE_SIZE
+    lines += [f"constexpr int kHearthWidth = {w};",
+              f"constexpr int kHearthHeight = {h};",
+              f"constexpr int kTurbulenceSize = {size};",
+              f"extern const uint16_t kHearthPixels[{w * h}];  ///< Colori in piena luce.",
+              f"extern const uint8_t kHearthSide[{w * h}];     ///< Quanta luce viene da sinistra.",
+              f"extern const uint8_t kHearthEmbers[{w * h}];   ///< Braci e crepe incandescenti.",
+              f"extern const uint8_t kHearthFront[{w * h}];    ///< Ciò che copre le fiamme.",
+              f"extern const uint8_t kTurbulence[{size**2}];    ///< Rumore ripetibile.\n"]
     lines += [f"extern const Sprite k{name};" for name in {**fish.SPECIES, **plants.PLANTS}]
     write("assets.h", "\n".join(lines) + "\n")
 
 
+def preview(pictures, sprites):
+    """Affianca i fondali e le figure in una sola immagine."""
+    sheet = Image.new("RGB", (240 * len(pictures) + 520, 330), (30, 100, 140))
+    for i, picture in enumerate(pictures):
+        sheet.paste(Image.fromarray(to_bytes(picture).astype("uint8")), (240 * i, 0))
+    left = 240 * len(pictures) + 5
+    x, y, row = left, 5, 0
+    for pixels, alpha in sprites.values():
+        rgba = to_bytes(np.dstack([pixels, alpha])).astype("uint8")
+        image = Image.fromarray(rgba, "RGBA")
+        if x + image.width > sheet.width:
+            x, y, row = left, y + row + 5, 0
+        sheet.paste(image, (x, y), image)
+        x, row = x + image.width + 5, max(row, image.height)
+    return sheet.resize((sheet.width * 2, sheet.height * 2), Image.LANCZOS)
+
+
+PARTS = {"reef": write_reef, "sprites": write_sprites, "hearth": write_hearth}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("parts", nargs="*", metavar="PARTE", help="reef, sprites o hearth")
     parser.add_argument("--preview", type=Path, help="salva anche un'immagine di controllo")
     args = parser.parse_args()
+    if unknown := set(args.parts) - set(PARTS):
+        parser.error(f"parti sconosciute: {', '.join(sorted(unknown))}")
     ASSETS.mkdir(parents=True, exist_ok=True)
+    write_header()
 
-    # Fondale e figure sono indipendenti: in parallelo si dimezza l'attesa.
-    with ProcessPoolExecutor(2) as pool:
-        painted_reef, painted_sprites = pool.submit(write_reef), pool.submit(write_sprites)
-        write_header()
-        color, sprites = painted_reef.result(), painted_sprites.result()
-
+    # Le parti sono indipendenti: in parallelo si riduce l'attesa.
+    with ProcessPoolExecutor(len(PARTS)) as pool:
+        jobs = {name: pool.submit(PARTS[name]) for name in args.parts or PARTS}
+        results = {name: job.result() for name, job in jobs.items()}
     if args.preview:
-        sheet = Image.new("RGB", (760, 330), (30, 100, 140))
-        sheet.paste(Image.fromarray(to_bytes(color).astype("uint8")), (0, 0))
-        tile = to_bytes(caustics()).astype("uint8")
-        sheet.paste(Image.fromarray(np.tile(tile, (2, 2))), (620, 190))
-        x, y, row = 245, 5, 0
-        for pixels, alpha in sprites.values():
-            rgba = to_bytes(np.dstack([pixels, alpha])).astype("uint8")
-            image = Image.fromarray(rgba, "RGBA")
-            if x + image.width > 755:
-                x, y, row = 245, y + row + 5, 0
-            sheet.paste(image, (x, y), image)
-            x, row = x + image.width + 5, max(row, image.height)
-        sheet.resize((1520, 660), Image.LANCZOS).save(args.preview)
+        sprites = results.pop("sprites", {})
+        preview(list(results.values()), sprites).save(args.preview)
 
 
 if __name__ == "__main__":
