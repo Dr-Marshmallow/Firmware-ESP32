@@ -14,6 +14,7 @@
 #include "AppContext.h"
 #include "AppManager.h"
 #include "AppRegistry.h"
+#include "ScreenSaverRegistry.h"
 #include "Shell.h"
 
 namespace {
@@ -88,6 +89,8 @@ lv_obj_t* findLabel(const char* text, lv_obj_t* root = lv_screen_active()) {
 void tapLabel(const char* text) {
     lv_obj_t* label = findLabel(text);
     TEST_ASSERT_NOT_NULL_MESSAGE(label, text);
+    // Con molte app la schermata principale scorre.
+    lv_obj_scroll_to_view_recursive(label, LV_ANIM_OFF);
     lv_area_t area;
     lv_obj_get_coords(label, &area);
     tap((area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2);
@@ -234,6 +237,36 @@ void test_display_test_shows_touch_position() {
     TEST_ASSERT_NOT_NULL(findLabel("x: 60  y: 250"));
 }
 
+void test_screen_savers_fill_the_screen_until_touched() {
+    tapLabel("Screen saver");
+    for (size_t i = 0; i < kScreenSaverCount; ++i) {
+        lv_obj_t* choice = findLabel(kScreenSavers[i].name);
+        TEST_ASSERT_NOT_NULL(choice);
+        const uint16_t header = frame[5 * kWidth + 120];
+        tapLabel(kScreenSavers[i].name);
+        run(3000);
+        snapshot(("screen-saver-" + std::to_string(i)).c_str());
+        lv_obj_t* canvas = lv_obj_get_child(lv_screen_active(), -1);
+        TEST_ASSERT_FALSE(lv_obj_is_hidden(canvas));
+        TEST_ASSERT_EQUAL(kWidth, lv_obj_get_width(canvas));
+        TEST_ASSERT_EQUAL(kHeight, lv_obj_get_height(canvas));
+
+        // Il tocco sopra al tasto Indietro chiude lo screen saver, non l'app.
+        tapBack();
+        TEST_ASSERT_TRUE(lv_obj_is_hidden(canvas));
+        TEST_ASSERT_NOT_NULL(apps.current());
+        TEST_ASSERT_EQUAL_HEX16(header, frame[5 * kWidth + 120]);
+    }
+}
+
+void test_app_can_close_while_a_screen_saver_runs() {
+    tapLabel("Screen saver");
+    tapLabel(kScreenSavers[0].name);
+    apps.close();
+    run(200);
+    TEST_ASSERT_NULL(apps.current());
+}
+
 int main() {
     begin();
     UNITY_BEGIN();
@@ -245,5 +278,7 @@ int main() {
     RUN_TEST(test_pc_deck_launches_apps_and_shows_errors);
     RUN_TEST(test_pc_deck_shows_claude_limits);
     RUN_TEST(test_display_test_shows_touch_position);
+    RUN_TEST(test_screen_savers_fill_the_screen_until_touched);
+    RUN_TEST(test_app_can_close_while_a_screen_saver_runs);
     return UNITY_END();
 }

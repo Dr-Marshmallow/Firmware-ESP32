@@ -6,6 +6,7 @@ touch capacitivo). Una schermata principale mostra le applicazioni installate.
 | App | Funzione |
 |---|---|
 | **PC Deck** | Volume e luminosità del PC, CPU, RAM e temperatura, avvio di applicazioni, limiti di Claude |
+| **Screen saver** | Acquario tropicale e Game of Life a tutto schermo |
 | **Impostazioni** | Luminosità del display della scheda |
 | **Sistema** | Versione del firmware, memoria, batteria |
 | **Test schermo** | Verifica di colori e tocco |
@@ -30,21 +31,24 @@ viene riconosciuta, tieni premuto BOOT mentre la colleghi.
 ## Struttura
 
 ```text
-src/            avvio e driver della scheda (display, touch, USB, memoria)
-lib/app_core/   ciclo di vita delle applicazioni
-lib/apps/       applicazioni e loro registro
-lib/ui/         schermata principale, cornice comune e font
-lib/hal/        interfaccia verso l'hardware e impostazioni
-lib/pc_link/    collegamento con il PC
-companion/      programma per Windows
-test/           test eseguiti sul PC
-docs/           documentazione
+src/               avvio e driver della scheda (display, touch, USB, memoria)
+lib/app_core/      ciclo di vita delle applicazioni
+lib/apps/          applicazioni e loro registro
+lib/ui/            schermata principale, cornice comune e font
+lib/screensavers/  screen saver e loro grafica
+lib/hal/           interfaccia verso l'hardware e impostazioni
+lib/pc_link/       collegamento con il PC
+companion/         programma per Windows
+test/              test eseguiti sul PC
+tools/             script di build e generatore della grafica
+docs/              documentazione
 ```
 
 Il codice in `lib/` non dipende dalla scheda: per questo si può provare sul PC, interfaccia
 compresa.
 
 - [Aggiungere un'applicazione](docs/nuova-app.md)
+- [Aggiungere uno screen saver](docs/nuovo-screen-saver.md)
 - [Hardware e piedinatura](docs/hardware.md)
 - [Protocollo tra scheda e PC](docs/protocollo-pc-deck.md)
 

@@ -1,0 +1,70 @@
+# Aggiungere uno screen saver
+
+L'app **Screen saver** mostra l'elenco di `lib/screensavers`. Ogni screen saver è una classe
+più una riga nel registro: schermo intero, uscita con un tocco e memoria sono già gestiti.
+
+## 1. Crea la classe
+
+`lib/screensavers/src/Snow.h`:
+
+```cpp
+#pragma once
+
+#include "Random.h"
+#include "ScreenSaver.h"
+
+class Snow : public ScreenSaver {
+public:
+    explicit Snow(uint32_t seed) : random_(seed) {}
+
+    bool draw(const Frame& frame, uint32_t elapsedMs) override {
+        (void)elapsedMs;
+        for (int i = 0; i < frame.width * frame.height; ++i) {
+            frame.pixels[i] = random_.next() & 1 ? 0xFFFF : 0x0000;
+        }
+        return true;
+    }
+
+private:
+    Random random_;
+};
+```
+
+`draw()` riceve i millisecondi trascorsi dal disegno precedente e restituisce `false` se
+l'immagine non è cambiata. I colori sono RGB565; `Rgb565.h` contiene i calcoli più comuni.
+
+## 2. Registralo
+
+In `lib/screensavers/src/ScreenSaverRegistry.cpp`:
+
+```cpp
+{"Neve", makeScreenSaver<Snow>},
+```
+
+## 3. Provalo
+
+```powershell
+pio test -e native
+```
+
+I test disegnano da soli ogni screen saver registrato, anche con dimensioni diverse da quelle
+dello schermo, e lo aprono dall'app. Con la variabile d'ambiente `SNAPSHOT_DIR` salvano
+un'immagine di ciascuno.
+
+## Regole
+
+- **Niente LVGL né driver**: si disegna solo in `frame`, senza uscire dai bordi.
+- **Non bloccare**: `draw()` è chiamato al massimo 25 volte al secondo e deve durare
+  meno di 30 ms, perché nel frattempo il resto del firmware è fermo.
+- Il movimento dipende da `elapsedMs`, non dal numero di disegni.
+- Lo screen saver può restare acceso per giorni: non sommare il tempo in un `float`, che
+  perderebbe precisione.
+
+## Grafica dell'acquario
+
+Fondale, pesci e piante sono disegnati da `tools/screensaver_art` e salvati in
+`lib/screensavers/src/assets`. Per modificarli servono Python, numpy e Pillow:
+
+```powershell
+python tools/screensaver_art/generate.py --preview anteprima.png
+```

@@ -1,2 +1,4 @@
 * text=auto eol=lf
 *.png binary
+# Generati: niente differenze riga per riga
+lib/screensavers/src/assets/*.cpp -diff linguist-generated

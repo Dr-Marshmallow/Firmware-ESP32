@@ -8,7 +8,7 @@ namespace {
 constexpr int32_t kHeaderHeight = 40;
 constexpr int32_t kPadding = 10;
 constexpr int32_t kTileWidth = 105;
-constexpr int32_t kTileHeight = 90;
+constexpr int32_t kTileHeight = 80;  // Tre righe riempiono lo schermo senza scorrere.
 
 /// Contenitore trasparente, senza bordi né margini.
 lv_obj_t* createPlainContainer(lv_obj_t* parent) {
