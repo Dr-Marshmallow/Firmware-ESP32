@@ -1,0 +1,242 @@
+import tempfile
+import unittest
+from datetime import datetime
+from pathlib import Path
+from unittest import mock
+
+import serial
+
+from pcdeck import claude_usage, config, protocol, temperature
+from pcdeck.service import Service
+
+NOW = datetime(2026, 12, 29, 15, 24)
+
+# Testo reale di /usage, Claude Code 2.1.323.
+USAGE = """You are currently using your subscription to power your Claude Code usage
+
+Current session: 6% used \u00b7 resets Dec 29, 7:50pm (Europe/Rome)
+Current week (all models): 3% used \u00b7 resets Jan 3, 2027, 10am (Europe/Rome)
+
+What's contributing to your usage?
+"""
+
+
+class ClaudeUsageTest(unittest.TestCase):
+    def test_reads_both_windows(self):
+        windows = claude_usage.parse_usage(USAGE, NOW)
+        self.assertEqual(windows["session"].percent, 6)
+        self.assertEqual(windows["session"].resets_at, datetime(2026, 12, 29, 19, 50))
+        self.assertEqual(windows["week"].percent, 3)
+        self.assertEqual(windows["week"].resets_at, datetime(2027, 1, 3, 10, 0))
+
+    def test_reset_formats(self):
+        cases = {
+            "resets 7:50pm (Europe/Rome)": datetime(2026, 12, 29, 19, 50),
+            "resets 9am": datetime(2026, 12, 30, 9, 0),
+            "resets 12am": datetime(2026, 12, 30, 0, 0),
+            "resets Dec 31 at 12pm (Europe/Rome)": datetime(2026, 12, 31, 12, 0),
+            "resets domani": None,
+            "resets Foo 3, 10am": None,
+            "": None,
+        }
+        for text, expected in cases.items():
+            with self.subTest(text):
+                self.assertEqual(claude_usage.parse_reset(text, NOW), expected)
+
+    def test_describes_reset(self):
+        cases = {
+            datetime(2026, 12, 29, 19, 50): "19:50, tra 4h 26m",
+            datetime(2026, 12, 29, 15, 30): "15:30, tra 6m",
+            datetime(2027, 1, 3, 10, 0): "dom 10:00, tra 4g 18h",
+            None: "",
+        }
+        for moment, expected in cases.items():
+            self.assertEqual(claude_usage.describe_reset(moment, NOW), expected)
+
+    def test_unknown_text_is_an_error(self):
+        with self.assertRaises(claude_usage.UsageError):
+            claude_usage.parse_usage("Qualcosa di diverso", NOW)
+
+    def test_failed_refresh_keeps_last_values(self):
+        read = mock.Mock(side_effect=[USAGE, claude_usage.UsageError("Claude Code non risponde")])
+        monitor = claude_usage.UsageMonitor(read=read)
+        monitor.refresh()
+        monitor.refresh()
+        message = monitor.message(NOW)
+        self.assertEqual(message["error"], "Claude Code non risponde")
+        self.assertEqual(message["session"]["pct"], 6)
+
+    def test_message_reports_errors_and_expired_windows(self):
+        def fail():
+            raise claude_usage.UsageError("Accesso a Claude scaduto")
+
+        monitor = claude_usage.UsageMonitor(read=fail)
+        monitor.refresh()
+        self.assertEqual(
+            monitor.message(NOW), {"t": "claude", "error": "Accesso a Claude scaduto"}
+        )
+
+        monitor = claude_usage.UsageMonitor(read=lambda: USAGE)
+        monitor.refresh()
+        message = monitor.message(datetime(2026, 12, 29, 20, 0))
+        self.assertEqual(message["session"], {"pct": 0, "reset": ""})
+        self.assertEqual(message["week"]["pct"], 3)
+
+
+class ConfigTest(unittest.TestCase):
+    def test_example_is_valid(self):
+        parsed = config.parse(config.EXAMPLE_PATH.read_text(encoding="utf-8"))
+        self.assertGreater(len(parsed.apps), 0)
+
+    def test_rejects_invalid_files(self):
+        cases = [
+            "port = 5",
+            "apps = 3",
+            "[[apps]]\ntarget = 'a'",
+            "[[apps]]\nname = 'a'",
+            f"[[apps]]\nname = '{'x' * 21}'\ntarget = 'a'",
+            "[[apps]]\nname = 'a'\ntarget = 'a'\nargs = 'b'",
+            "[[apps]]\nname = 'a'\ntarget = 'a'\n" * 13,
+            "non valido",
+        ]
+        for text in cases:
+            with self.subTest(text[:40]), self.assertRaises(config.ConfigError):
+                config.parse(text)
+
+    def test_reloads_and_keeps_last_valid_version(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "config.toml"
+            file = config.ConfigFile(path)
+            self.assertTrue(file.reload_if_changed())
+            self.assertFalse(file.reload_if_changed())
+            previous = file.config
+            path.write_text("non valido", encoding="utf-8")
+            with self.assertRaises(config.ConfigError):
+                file.reload_if_changed()
+            self.assertFalse(file.reload_if_changed())
+            self.assertIs(file.config, previous)
+
+
+class ProtocolTest(unittest.TestCase):
+    def test_ignores_logs_and_garbage(self):
+        for line in (b"[main] avvio", b"{rotto", b"[1]", b'{"v":1}', b'{"t":3}', b"", b"{\xff}"):
+            self.assertIsNone(protocol.decode(line))
+
+    def test_latest_keeps_order_and_last_slider_value(self):
+        lines = [
+            b'{"t":"volume","v":1}',
+            b'{"t":"launch","v":0}',
+            b'{"t":"volume","v":2}\r',
+            b'{"t":"launch","v":0}',
+        ]
+        self.assertEqual(
+            [(m["t"], m["v"]) for m in protocol.latest(lines)],
+            [("launch", 0), ("volume", 2), ("launch", 0)],
+        )
+
+    def test_largest_apps_message_fits_in_a_line(self):
+        names = ["è" * config.MAX_NAME_LENGTH] * config.MAX_APPS
+        self.assertLessEqual(len(protocol.encode({"t": "apps", "names": names})), 1023)
+
+
+class TemperatureTest(unittest.TestCase):
+    def test_finds_cpu_in_libre_hardware_monitor_tree(self):
+        gpu = {"Type": "Temperature", "Value": "70,0 °C"}
+        cpu = {"Type": "Temperature", "Value": "46,6 °C"}
+        tree = {
+            "Children": [
+                {"ImageURL": "images_icon/nvidia.png", "Children": [gpu]},
+                {"ImageURL": "images_icon/cpu.png", "Children": [{"Children": [cpu]}]},
+            ]
+        }
+        self.assertEqual(temperature.find_cpu_temperature(tree), 47)
+        self.assertIsNone(temperature.find_cpu_temperature({"Children": []}))
+
+
+class ServiceTest(unittest.TestCase):
+    def setUp(self):
+        self.app = config.AppEntry("Prova", "prova.exe")
+        self.file = mock.Mock(config=config.Config(apps=(self.app,)))
+        self.volume, self.brightness, self.usage = mock.Mock(), mock.Mock(), mock.Mock()
+        self.volume.read.return_value = (40, False)
+        self.brightness.read.return_value = 70
+        self.usage.message.return_value = {"t": "claude", "error": ""}
+        self.service = Service(self.file, self.volume, self.brightness, None, self.usage)
+
+    def test_hello_returns_everything(self):
+        replies = self.service.handle({"t": "hello", "v": 1})
+        self.assertEqual([r["t"] for r in replies], ["apps", "claude", "state"])
+
+    def test_controls(self):
+        self.service.handle({"t": "volume", "v": 150})
+        self.volume.set.assert_called_once_with(100)
+        self.service.handle({"t": "mute", "v": True})
+        self.volume.set_mute.assert_called_once_with(True)
+        self.service.handle({"t": "brightness", "v": 30})
+        self.brightness.set.assert_called_once_with(30)
+
+    def test_invalid_commands_do_nothing(self):
+        with mock.patch("pcdeck.launcher.launch") as launch:
+            for message in (
+                {"t": "volume", "v": "alto"},
+                {"t": "volume"},
+                {"t": "mute", "v": 1},
+                {"t": "launch", "v": -1},
+                {"t": "launch", "v": 1},
+                {"t": "launch", "v": "cmd.exe"},
+                {"t": "sconosciuto"},
+            ):
+                self.assertEqual(self.service.handle(message), [])
+            launch.assert_not_called()
+        self.volume.set.assert_not_called()
+        self.volume.set_mute.assert_not_called()
+
+    def test_launch_uses_only_the_configured_app(self):
+        with mock.patch("pcdeck.launcher.launch") as launch:
+            self.assertEqual(self.service.handle({"t": "launch", "v": 0}), [])
+            launch.assert_called_once_with(self.app)
+            launch.side_effect = FileNotFoundError()
+            reply = self.service.handle({"t": "launch", "v": 0})
+        self.assertEqual(reply, [{"t": "error", "text": "Prova non si avvia"}])
+
+    def test_unavailable_controls_become_null(self):
+        self.volume.read.side_effect = RuntimeError()
+        self.brightness.read.return_value = None
+        state = self.service.state()
+        self.assertIsNone(state["vol"])
+        self.assertIsNone(state["bri"])
+        self.assertIsNone(state["temp"])
+        self.assertIsInstance(state["cpu"], int)
+
+    def test_serve_answers_commands_and_sends_claude_only_when_changed(self):
+        class FakePort:
+            in_waiting = 0
+
+            def __init__(self):
+                self.incoming = [b'[log]\n{"t":"vol', b'ume","v":15}\n', b"", b""]
+                self.sent = []
+
+            def read(self, _size):
+                if not self.incoming:
+                    raise serial.SerialException("scollegata")
+                return self.incoming.pop(0)
+
+            def write(self, data):
+                self.sent.append(protocol.decode(data)["t"])
+
+        self.file.reload_if_changed.return_value = False
+        first, second = {"t": "claude", "error": "a"}, {"t": "claude", "error": "b"}
+        self.usage.message.side_effect = [first, first, second, second, second]
+        port = FakePort()
+        with mock.patch("pcdeck.service.STATE_SECONDS", 0):
+            with self.assertRaises(serial.SerialException):
+                self.service.serve(port)
+        self.volume.set.assert_called_once_with(15)
+        self.assertEqual(
+            port.sent,
+            ["apps", "claude", "state", "state", "state", "claude", "state", "state"],
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
