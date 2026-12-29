@@ -1,0 +1,66 @@
+# Aggiungere un'applicazione
+
+Ogni app è una classe in `lib/apps/src` più una riga nel registro. L'icona nella schermata
+principale, la barra con il titolo e il tasto Indietro sono già gestiti.
+
+## 1. Crea la classe
+
+`lib/apps/src/CounterApp.h`:
+
+```cpp
+#pragma once
+
+#include <lvgl.h>
+
+#include "App.h"
+#include "AppContext.h"
+
+class CounterApp : public App {
+public:
+    explicit CounterApp(AppContext&) {}
+
+    void onStart(lv_obj_t* parent) override {
+        label_ = lv_label_create(parent);
+        lv_obj_center(label_);
+    }
+
+    void onTick(uint32_t nowMs) override {
+        lv_label_set_text_fmt(label_, "%u s", static_cast<unsigned>(nowMs / 1000));
+    }
+
+private:
+    lv_obj_t* label_ = nullptr;
+};
+```
+
+| Metodo | Quando | Uso |
+|---|---|---|
+| `onStart(parent)` | All'apertura | Crea l'interfaccia dentro `parent` |
+| `onTick(nowMs)` | Di continuo, mentre è aperta | Aggiorna i dati |
+| `onStop()` | Prima della chiusura | Salva i dati, ferma ciò che hai avviato |
+
+## 2. Registrala
+
+In `lib/apps/src/AppRegistry.cpp`:
+
+```cpp
+{"counter", "Contatore", LV_SYMBOL_PLAY, makeApp<CounterApp>},
+```
+
+## 3. Provala
+
+```powershell
+pio test -e native
+```
+
+Il test `test_ui` apre e chiude da solo ogni app registrata.
+
+## Regole
+
+- **Non bloccare**: niente `delay()` o attese di rete in `onStart`, `onTick` e `onStop`. Un
+  lavoro lungo va in un task FreeRTOS, che non deve chiamare LVGL.
+- **Usa i servizi di `AppContext`**, non i driver: l'app resta provabile sul PC. Se manca
+  una funzione hardware, aggiungila a `Hal`, a `DeviceHal` e a `FakeHal`.
+- L'app esiste solo mentre è aperta. Ciò che deve continuare a funzionare in sottofondo è
+  un servizio di `AppContext`.
+- Per i testi usa i font `ui_font_*`, che comprendono le lettere accentate.

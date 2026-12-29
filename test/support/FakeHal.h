@@ -1,0 +1,31 @@
+#pragma once
+
+#include <map>
+#include <string>
+
+#include "Hal.h"
+
+/// Hal simulato: ricorda ciò che riceve, così i test lo possono controllare.
+class FakeHal : public Hal {
+public:
+    void setBrightness(uint8_t percent) override { brightness = percent; }
+
+    SystemStatus systemStatus() override {
+        return {"v0.1.0", "ESP32-S3", 240,     16 * 1024 * 1024, 214 * 1024, 320 * 1024, 8100 * 1024,
+                8192 * 1024, 4125, 3725};
+    }
+
+    int32_t loadInt(const char* key, int32_t fallback) override {
+        const auto it = stored.find(key);
+        return it == stored.end() ? fallback : it->second;
+    }
+
+    void saveInt(const char* key, int32_t value) override {
+        stored[key] = value;
+        ++saves;
+    }
+
+    std::map<std::string, int32_t> stored;
+    int brightness = -1;
+    int saves = 0;
+};

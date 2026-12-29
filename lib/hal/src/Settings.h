@@ -1,0 +1,32 @@
+#pragma once
+
+#include <cstdint>
+
+#include "Hal.h"
+
+/// Impostazioni dell'utente, conservate anche a scheda spenta.
+class Settings {
+public:
+    /// Sotto questa soglia lo schermo sarebbe illeggibile e non si potrebbe rimediare.
+    static constexpr uint8_t kMinBrightness = 10;
+    static constexpr uint8_t kMaxBrightness = 100;
+    static constexpr uint8_t kDefaultBrightness = 80;
+
+    explicit Settings(Hal& hal) : hal_(hal) {}
+
+    /// Legge i valori salvati e li applica.
+    void begin();
+
+    uint8_t brightness() const { return brightness_; }
+
+    /// Applica subito la luminosità, senza salvarla.
+    void previewBrightness(int32_t percent);
+
+    /// Salva la luminosità attuale, se è cambiata: la flash ha scritture limitate.
+    void saveBrightness();
+
+private:
+    Hal& hal_;
+    uint8_t brightness_ = kDefaultBrightness;
+    uint8_t savedBrightness_ = kDefaultBrightness;
+};

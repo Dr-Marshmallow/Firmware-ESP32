@@ -1,0 +1,39 @@
+#pragma once
+
+#include <cstdint>
+
+/// Fotografia dello stato della scheda.
+struct SystemStatus {
+    const char* firmware;
+    const char* chip;
+    uint32_t cpuMhz;
+    uint32_t flashBytes;
+    uint32_t heapFreeBytes;
+    uint32_t heapTotalBytes;
+    uint32_t psramFreeBytes;
+    uint32_t psramTotalBytes;
+    uint32_t batteryMillivolts;
+    uint32_t uptimeSeconds;
+};
+
+/**
+ * Accesso all'hardware visto dalle applicazioni.
+ *
+ * Le app usano questa interfaccia e mai i driver: così girano identiche sulla
+ * scheda e nei test sul PC.
+ */
+class Hal {
+public:
+    virtual ~Hal() = default;
+
+    /// Luminosità dello schermo, da 0 a 100.
+    virtual void setBrightness(uint8_t percent) = 0;
+
+    virtual SystemStatus systemStatus() = 0;
+
+    /// Legge un valore dalla memoria permanente, o `fallback` se non esiste.
+    virtual int32_t loadInt(const char* key, int32_t fallback) = 0;
+
+    /// Salva un valore nella memoria permanente. `key` ha al massimo 15 caratteri.
+    virtual void saveInt(const char* key, int32_t value) = 0;
+};

@@ -1,0 +1,52 @@
+# Firmware per Freenove ESP32-S3 Display 2.8"
+
+Firmware modulare per la scheda **Freenove FNK0104B** (ESP32-S3, display IPS 240×320 con
+touch capacitivo). Una schermata principale mostra le applicazioni installate.
+
+| App | Funzione |
+|---|---|
+| **Impostazioni** | Luminosità del display della scheda |
+| **Sistema** | Versione del firmware, memoria, batteria |
+| **Test schermo** | Verifica di colori e tocco |
+
+## Compilare e caricare
+
+Serve [PlatformIO](https://platformio.org/install), come estensione di VS Code o da riga di
+comando.
+
+```powershell
+pio run                 # compila
+pio run -t upload       # compila e carica sulla scheda via USB
+pio device monitor      # mostra i log
+pio test -e native      # esegue i test sul PC, senza scheda (serve GCC)
+```
+
+Se la scheda non viene riconosciuta, tieni premuto BOOT mentre la colleghi.
+
+## Struttura
+
+```text
+src/            avvio e driver della scheda (display, touch, memoria)
+lib/app_core/   ciclo di vita delle applicazioni
+lib/apps/       applicazioni e loro registro
+lib/ui/         schermata principale, cornice comune e font
+lib/hal/        interfaccia verso l'hardware e impostazioni
+test/           test eseguiti sul PC
+docs/           documentazione
+```
+
+Il codice in `lib/` non dipende dalla scheda: per questo si può provare sul PC, interfaccia
+compresa.
+
+- [Aggiungere un'applicazione](docs/nuova-app.md)
+- [Hardware e piedinatura](docs/hardware.md)
+
+## Sviluppo
+
+- `main` contiene solo codice che compila e supera i test. Ogni novità nasce in un ramo
+  `feature/…` o `fix/…`.
+- I messaggi dei commit seguono [Conventional Commits](https://www.conventionalcommits.org/it/).
+- Le versioni sono tag `vX.Y.Z`, mostrati dal firmware nell'app Sistema.
+- Password e chiavi non vanno mai nel repository.
+
+I font in `lib/ui/src/fonts` si rigenerano con `lv_font_conv`: il comando è in testa a ogni file.
