@@ -13,6 +13,19 @@ touch capacitivo). Una schermata principale mostra le applicazioni installate.
 
 PC Deck richiede il programma per Windows in [`companion`](companion/README.md).
 
+## Installare una versione pronta
+
+Le versioni pubblicate sono nella pagina
+[Releases](https://github.com/Dr-Marshmallow/Firmware-ESP32/releases). Scarica il file
+`firmware-fnk0104b-….bin`, chiudi PC Deck e scrivilo all'indirizzo `0x0`:
+
+```powershell
+python -m pip install esptool
+python -m esptool --chip esp32s3 write-flash 0x0 firmware-fnk0104b-vX.Y.Z.bin
+```
+
+Così si sostituisce tutto il contenuto della scheda, comprese le impostazioni salvate.
+
 ## Compilare e caricare
 
 Serve [PlatformIO](https://platformio.org/install), come estensione di VS Code o da riga di
@@ -57,7 +70,23 @@ compresa.
 - `main` contiene solo codice che compila e supera i test. Ogni novità nasce in un ramo
   `feature/…` o `fix/…`.
 - I messaggi dei commit seguono [Conventional Commits](https://www.conventionalcommits.org/it/).
-- Le versioni sono tag `vX.Y.Z`, mostrati dal firmware nell'app Sistema.
+- A ogni push GitHub Actions compila il firmware ed esegue tutti i test.
+- Le versioni seguono il [versionamento semantico](https://semver.org/lang/it/) e sono
+  mostrate dal firmware nell'app Sistema.
 - Password e chiavi non vanno mai nel repository.
 
 I font in `lib/ui/src/fonts` si rigenerano con `lv_font_conv`: il comando è in testa a ogni file.
+
+### Pubblicare una versione
+
+1. In [`CHANGELOG.md`](CHANGELOG.md) rinomina "Non rilasciato" con numero e data.
+2. Porta la modifica in `main`, poi crea e invia il tag:
+
+   ```powershell
+   git tag -a v1.2.0 -m "v1.2.0"
+   git push origin v1.2.0
+   ```
+
+GitHub Actions ripete i test e pubblica la release con il firmware, il programma per Windows e
+le note prese dal changelog. Un tag con un suffisso, come `v1.2.0-beta.1`, crea una
+versione preliminare.

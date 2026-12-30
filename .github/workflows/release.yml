@@ -1,0 +1,40 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Pubblica
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: firmware
+      - name: Prepara i file
+        run: |
+          python3 tools/release_notes.py "$TAG" > notes.md
+          mkdir dist
+          mv firmware-merged.bin "dist/firmware-fnk0104b-$TAG.bin"
+          git archive --format=zip --prefix=pcdeck/ -o "dist/pcdeck-windows-$TAG.zip" HEAD:companion
+          (cd dist && sha256sum -- * > SHA256SUMS.txt)
+      - name: Crea la release
+        run: |
+          prerelease=()
+          if [[ "$TAG" == *-* ]]; then prerelease=(--prerelease); fi
+          gh release create "$TAG" dist/* --verify-tag --title "$TAG" --notes-file notes.md "${prerelease[@]}"
