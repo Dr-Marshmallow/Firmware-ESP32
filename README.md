@@ -1,17 +1,37 @@
 # Firmware per Freenove ESP32-S3 Display 2.8"
 
-Firmware modulare per la scheda **Freenove FNK0104B** (ESP32-S3, display IPS 240×320 con
-touch capacitivo). Una schermata principale mostra le applicazioni installate.
+Firmware modulare per la scheda **Freenove FNK0104B**: ESP32-S3 con display IPS 240×320 e
+touch capacitivo. Dalla schermata principale si aprono le applicazioni, e aggiungerne una
+richiede solo una classe e una riga nel registro.
+
+> **Stato: versione preliminare.** Il firmware compila e supera i test sul PC, ma non è ancora
+> stato provato sulla scheda.
+
+## Applicazioni
 
 | App | Funzione |
 |---|---|
-| **PC Deck** | Volume e luminosità del PC, CPU, GPU, RAM e temperature, avvio di applicazioni, limiti di Claude |
+| **PC Deck** | Volume e luminosità del PC, uso di CPU, GPU e RAM, temperature, avvio di applicazioni, limiti di Claude |
 | **Screen saver** | Acquario tropicale, caminetto e Game of Life a tutto schermo |
 | **Impostazioni** | Luminosità del display della scheda |
 | **Sistema** | Versione del firmware, memoria, batteria |
 | **Test schermo** | Verifica di colori e tocco |
 
 PC Deck richiede il programma per Windows in [`companion`](companion/README.md).
+
+Le immagini sono disegnate dal codice del firmware durante i test sul PC, con dati di esempio.
+
+| Schermata principale | PC Deck: controlli | PC Deck: avvio di app | PC Deck: limiti di Claude |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/schermata-principale.png" width="180" alt="Icone delle applicazioni installate"> | <img src="docs/images/pc-deck-controlli.png" width="180" alt="Volume, luminosità, CPU, GPU e RAM"> | <img src="docs/images/pc-deck-app.png" width="180" alt="Pulsanti che avviano le applicazioni del PC"> | <img src="docs/images/pc-deck-claude.png" width="180" alt="Percentuali usate e orari di reset"> |
+
+| Acquario | Caminetto | Game of Life |
+|:---:|:---:|:---:|
+| <img src="docs/images/acquario.png" width="180" alt="Pesci tropicali in una barriera corallina"> | <img src="docs/images/caminetto.png" width="180" alt="Fuoco acceso in un camino di mattoni"> | <img src="docs/images/game-of-life.png" width="180" alt="Cellule del Game of Life"> |
+
+| Impostazioni | Sistema | Test schermo |
+|:---:|:---:|:---:|
+| <img src="docs/images/impostazioni.png" width="180" alt="Cursore della luminosità"> | <img src="docs/images/sistema.png" width="180" alt="Versione, memoria e batteria"> | <img src="docs/images/test-schermo.png" width="180" alt="Colori e angoli da toccare"> |
 
 ## Installare una versione pronta
 
@@ -41,6 +61,21 @@ pio test -e native      # esegue i test sul PC, senza scheda (serve GCC)
 Prima di caricare chiudi il programma PC Deck, che occupa la porta USB. Se la scheda non
 viene riconosciuta, tieni premuto BOOT mentre la colleghi.
 
+## Architettura
+
+![Schema dei moduli del firmware e del programma per Windows](docs/images/architettura.svg)
+
+Le app usano solo i servizi di `AppContext`, mai i driver. Nei test sul PC, `FakeHal` e
+`FakeChannel` prendono il posto della scheda e del collegamento USB, mentre il codice in `lib/`
+resta lo stesso, interfaccia compresa.
+
+PC Deck e il programma per Windows dialogano così:
+
+![Messaggi scambiati tra la scheda e il PC](docs/images/dialogo-pc-deck.svg)
+
+La scheda invia solo la posizione dell'app nell'elenco, mai un comando o un percorso. I messaggi
+sono descritti nel [protocollo](docs/protocollo-pc-deck.md).
+
 ## Struttura
 
 ```text
@@ -53,12 +88,11 @@ lib/hal/           interfaccia verso l'hardware e impostazioni
 lib/pc_link/       collegamento con il PC
 companion/         programma per Windows
 test/              test eseguiti sul PC
-tools/             script di build e generatore della grafica
+tools/             script di build, generatori della grafica e delle immagini
 docs/              documentazione
 ```
 
-Il codice in `lib/` non dipende dalla scheda: per questo si può provare sul PC, interfaccia
-compresa.
+Guide:
 
 - [Aggiungere un'applicazione](docs/nuova-app.md)
 - [Aggiungere uno screen saver](docs/nuovo-screen-saver.md)
@@ -76,10 +110,11 @@ compresa.
 - Password e chiavi non vanno mai nel repository.
 
 I font in `lib/ui/src/fonts` si rigenerano con `lv_font_conv`: il comando è in testa a ogni file.
+Le immagini di questo README si aggiornano con [`tools/readme_images.py`](tools/readme_images.py).
 
 ### Pubblicare una versione
 
-1. In [`CHANGELOG.md`](CHANGELOG.md) rinomina "Non rilasciato" con numero e data.
+1. In [`CHANGELOG.md`](CHANGELOG.md) rinomina "Non pubblicato" con numero e data.
 2. Porta la modifica in `main`, poi crea e invia il tag:
 
    ```powershell
