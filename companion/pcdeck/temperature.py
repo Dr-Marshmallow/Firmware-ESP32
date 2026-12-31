@@ -1,10 +1,11 @@
-"""Temperatura della CPU, dalle fonti che non richiedono diritti di amministratore."""
+"""Temperature di CPU e GPU, dalle fonti che non richiedono diritti di amministratore."""
 
 import ctypes
 import json
 import urllib.request
 
 _ADL_TEMPERATURE_CPU = 32
+_ADL_TEMPERATURE_GPU = (28, 8)  # Grafica integrata, scheda dedicata.
 _ADL_MAX_SENSORS = 256
 _LHM_URL = "http://127.0.0.1:8085/data.json"
 
@@ -18,7 +19,7 @@ class _SensorLog(ctypes.Structure):
 
 
 class AmdDriver:
-    """Sensore dei processori AMD con grafica integrata, letto dal driver video (ADL)."""
+    """Sensori dei processori AMD con grafica integrata, letti dal driver video (ADL)."""
 
     def __init__(self):
         self._dll = ctypes.WinDLL("atiadlxx.dll")
@@ -37,11 +38,20 @@ class AmdDriver:
         raise OSError("il driver AMD non espone la temperatura della CPU")
 
     def read(self) -> int | None:
+        return self._sensor(_ADL_TEMPERATURE_CPU)
+
+    def read_gpu(self) -> int | None:
+        return self._sensor(*_ADL_TEMPERATURE_GPU)
+
+    def _sensor(self, *indexes: int) -> int | None:
+        """Primo sensore disponibile tra quelli indicati."""
         log = _SensorLog(size=ctypes.sizeof(_SensorLog))
         if self._dll.ADL2_New_QueryPMLogData_Get(self._context, self._adapter, ctypes.byref(log)):
             return None
-        sensor = log.sensors[_ADL_TEMPERATURE_CPU]
-        return sensor.value if sensor.supported and sensor.value > 0 else None
+        for sensor in (log.sensors[index] for index in indexes):
+            if sensor.supported and sensor.value > 0:
+                return sensor.value
+        return None
 
 
 class LibreHardwareMonitor:
@@ -57,6 +67,9 @@ class LibreHardwareMonitor:
                 return find_cpu_temperature(json.load(response))
         except (OSError, ValueError):
             return None
+
+    def read_gpu(self) -> int | None:
+        return None
 
 
 def find_cpu_temperature(node: dict, in_cpu: bool = False) -> int | None:

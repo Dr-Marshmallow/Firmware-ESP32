@@ -160,7 +160,8 @@ void test_brightness_slider_applies_and_saves_on_exit() {
 
 /// Simula il programma sul PC, che invia lo stato ogni secondo.
 void pcSends(const std::string& extra = "", int volume = 40) {
-    channel.receive("{\"t\":\"state\",\"cpu\":23,\"ram\":58,\"temp\":47,\"vol\":" +
+    channel.receive("{\"t\":\"state\",\"cpu\":23,\"ram\":58,\"temp\":47,\"gpu\":18,"
+                    "\"gputemp\":46,\"vol\":" +
                     std::to_string(volume) + ",\"mute\":false,\"bri\":70}\n" + extra);
     run(100);
 }
@@ -182,7 +183,9 @@ void test_pc_deck_shows_state_and_sends_controls() {
     snapshot("pc-deck-controls");
     TEST_ASSERT_NOT_NULL(findLabel("Volume: 40%"));
     TEST_ASSERT_NOT_NULL(findLabel("Luminosità: 70%"));
-    TEST_ASSERT_NOT_NULL(findLabel("47 °C"));
+    TEST_ASSERT_NOT_NULL(findLabel("47 °C   23%"));
+    TEST_ASSERT_NOT_NULL(findLabel("46 °C   18%"));
+    TEST_ASSERT_NOT_NULL(findLabel("58%"));
 
     channel.sent.clear();
     tapLabel(LV_SYMBOL_VOLUME_MAX);

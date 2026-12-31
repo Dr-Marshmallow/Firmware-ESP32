@@ -6,7 +6,7 @@ from unittest import mock
 
 import serial
 
-from pcdeck import claude_usage, config, protocol, temperature
+from pcdeck import claude_usage, config, gpu, protocol, temperature
 from pcdeck.service import Service
 
 NOW = datetime(2026, 12, 29, 15, 24)
@@ -153,6 +153,19 @@ class TemperatureTest(unittest.TestCase):
         self.assertIsNone(temperature.find_cpu_temperature({"Children": []}))
 
 
+class GpuTest(unittest.TestCase):
+    def test_uses_the_busiest_engine_like_task_manager(self):
+        engine = "luid_0x00000000_0x000103CD_phys_0_eng_{}"
+        samples = [
+            ("pid_1_" + engine.format("0_engtype_3D"), 20.0),
+            ("pid_2_" + engine.format("0_engtype_3D"), 10.4),
+            ("pid_1_" + engine.format("13_engtype_Video Codec 0"), 25.0),
+        ]
+        self.assertEqual(gpu.busiest_engine(samples), 30)
+        self.assertEqual(gpu.busiest_engine([("pid_1_luid_a", 130.0)]), 100)
+        self.assertIsNone(gpu.busiest_engine([]))
+
+
 class ServiceTest(unittest.TestCase):
     def setUp(self):
         self.app = config.AppEntry("Prova", "prova.exe")
@@ -161,7 +174,7 @@ class ServiceTest(unittest.TestCase):
         self.volume.read.return_value = (40, False)
         self.brightness.read.return_value = 70
         self.usage.message.return_value = {"t": "claude", "error": ""}
-        self.service = Service(self.file, self.volume, self.brightness, None, self.usage)
+        self.service = Service(self.file, self.volume, self.brightness, None, None, self.usage)
 
     def test_hello_returns_everything(self):
         replies = self.service.handle({"t": "hello", "v": 1})
@@ -199,6 +212,18 @@ class ServiceTest(unittest.TestCase):
             reply = self.service.handle({"t": "launch", "v": 0})
         self.assertEqual(reply, [{"t": "error", "text": "Prova non si avvia"}])
 
+    def test_state_includes_gpu(self):
+        thermometer, load = mock.Mock(), mock.Mock()
+        thermometer.read.return_value, thermometer.read_gpu.return_value = 47, 46
+        load.read.return_value = 18
+        service = Service(
+            self.file, self.volume, self.brightness, thermometer, load, self.usage
+        )
+        state = service.state()
+        self.assertEqual((state["temp"], state["gpu"], state["gputemp"]), (47, 18, 46))
+        load.read.side_effect = OSError()
+        self.assertIsNone(service.state()["gpu"])
+
     def test_unavailable_controls_become_null(self):
         self.volume.read.side_effect = RuntimeError()
         self.brightness.read.return_value = None
@@ -206,6 +231,8 @@ class ServiceTest(unittest.TestCase):
         self.assertIsNone(state["vol"])
         self.assertIsNone(state["bri"])
         self.assertIsNone(state["temp"])
+        self.assertIsNone(state["gpu"])
+        self.assertIsNone(state["gputemp"])
         self.assertIsInstance(state["cpu"], int)
 
     def test_serve_answers_commands_and_sends_claude_only_when_changed(self):

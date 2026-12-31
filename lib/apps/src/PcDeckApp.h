@@ -48,7 +48,7 @@ private:
     void showSlider(const Slider& slider, int value);
 
     static Meter createMeter(lv_obj_t* parent, const char* name, bool withNote);
-    static void showMeter(const Meter& meter, int value, const char* unit);
+    static void showMeter(const Meter& meter, int value, int temperature = kUnknown);
 
     void showState(uint32_t nowMs);
     void showClaude();
@@ -69,8 +69,8 @@ private:
     Slider brightness_;
     lv_obj_t* muteIcon_ = nullptr;
     Meter cpu_;
+    Meter gpu_;
     Meter ram_;
-    Meter temperature_;
 
     lv_obj_t* appsPage_ = nullptr;
 

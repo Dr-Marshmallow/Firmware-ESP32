@@ -23,7 +23,9 @@ constexpr int kUnknown = -1;
 struct PcState {
     int cpu = kUnknown;
     int ram = kUnknown;
-    int temperature = kUnknown;
+    int temperature = kUnknown;  ///< Della CPU, in °C.
+    int gpu = kUnknown;
+    int gpuTemperature = kUnknown;
     int volume = kUnknown;
     int brightness = kUnknown;
     bool mute = false;

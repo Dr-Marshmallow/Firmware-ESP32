@@ -51,6 +51,8 @@ void PcLink::handleLine(uint32_t nowMs) {
         state_.cpu = readPercentOrUnknown(doc["cpu"]);
         state_.ram = readPercentOrUnknown(doc["ram"]);
         state_.temperature = doc["temp"] | kUnknown;
+        state_.gpu = readPercentOrUnknown(doc["gpu"]);
+        state_.gpuTemperature = doc["gputemp"] | kUnknown;
         state_.volume = readPercentOrUnknown(doc["vol"]);
         state_.brightness = readPercentOrUnknown(doc["bri"]);
         state_.mute = doc["mute"] | false;

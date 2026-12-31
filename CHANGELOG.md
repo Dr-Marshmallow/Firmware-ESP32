@@ -3,6 +3,16 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/) e le versioni
 il [versionamento semantico](https://semver.org/lang/it/).
 
+## [Non pubblicato]
+
+### Aggiunto
+
+- **PC Deck**: uso e temperatura della GPU.
+
+### Modificato
+
+- **PC Deck**: la temperatura della CPU è ora accanto alla sua percentuale.
+
 ## [0.1.0-beta.1] - 2026-12-30
 
 Prima versione, preliminare: compila e supera i test sul PC, ma **non è ancora stata provata

@@ -44,7 +44,9 @@ args = ["--new-window"]
 | Volume | Uscita audio predefinita di Windows | |
 | Luminosità | WMI | Solo schermi integrati, non monitor esterni |
 | CPU e RAM | psutil | |
+| GPU | Contatori di Windows, come Gestione attività | Con più GPU mostra la più occupata |
 | Temperatura CPU | Driver video AMD, altrimenti LibreHardwareMonitor | Vedi sotto |
+| Temperatura GPU | Driver video AMD | Solo AMD |
 | Limiti Claude | Comando `/usage` di Claude Code, ogni 5 minuti | Richiede l'accesso in Claude Code |
 
 **Temperatura.** Con i processori AMD con grafica integrata non serve altro. Con gli altri

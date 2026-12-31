@@ -24,7 +24,7 @@ La scheda non invia mai comandi o percorsi: indica solo una posizione nell'elenc
 
 | Messaggio | Significato |
 |---|---|
-| `{"t":"state","cpu":12,"ram":58,"temp":47,"vol":40,"mute":false,"bri":70}` | Stato del PC, inviato ogni secondo. Un valore non disponibile è `null`. |
+| `{"t":"state","cpu":12,"ram":58,"temp":47,"gpu":18,"gputemp":46,"vol":40,"mute":false,"bri":70}` | Stato del PC, inviato ogni secondo. `temp` e `gputemp` sono le temperature di CPU e GPU in °C, `cpu`, `gpu` e `ram` percentuali. Un valore non disponibile è `null`. |
 | `{"t":"apps","names":["Browser","Calcolatrice"]}` | Applicazioni avviabili, al massimo 12. |
 | `{"t":"claude","error":"","session":{"pct":6,"reset":"19:50, tra 4h 25m"},"week":{…}}` | Limiti del piano Claude: 5 ore e settimana. `error` non vuoto segnala che l'ultima lettura non è riuscita: i valori, se presenti, sono i precedenti. |
 | `{"t":"error","text":"…"}` | Avviso da mostrare, es. un'applicazione che non si avvia. |

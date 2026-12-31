@@ -6,7 +6,8 @@
 namespace {
 constexpr char kHello[] = "{\"t\":\"hello\",\"v\":1}\n";
 constexpr char kState[] =
-    "{\"t\":\"state\",\"cpu\":12,\"ram\":58,\"temp\":47,\"vol\":40,\"mute\":true,\"bri\":70}\n";
+    "{\"t\":\"state\",\"cpu\":12,\"ram\":58,\"temp\":47,\"gpu\":18,\"gputemp\":46,"
+    "\"vol\":40,\"mute\":true,\"bri\":70}\n";
 
 struct Fixture {
     FakeChannel channel;
@@ -41,6 +42,8 @@ void test_reads_state() {
     TEST_ASSERT_EQUAL(12, f.link.state().cpu);
     TEST_ASSERT_EQUAL(58, f.link.state().ram);
     TEST_ASSERT_EQUAL(47, f.link.state().temperature);
+    TEST_ASSERT_EQUAL(18, f.link.state().gpu);
+    TEST_ASSERT_EQUAL(46, f.link.state().gpuTemperature);
     TEST_ASSERT_EQUAL(40, f.link.state().volume);
     TEST_ASSERT_EQUAL(70, f.link.state().brightness);
     TEST_ASSERT_TRUE(f.link.state().mute);
@@ -51,6 +54,8 @@ void test_missing_values_are_unknown() {
     f.receive("{\"t\":\"state\",\"cpu\":5,\"temp\":null}\n");
     TEST_ASSERT_EQUAL(5, f.link.state().cpu);
     TEST_ASSERT_EQUAL(kUnknown, f.link.state().temperature);
+    TEST_ASSERT_EQUAL(kUnknown, f.link.state().gpu);
+    TEST_ASSERT_EQUAL(kUnknown, f.link.state().gpuTemperature);
     TEST_ASSERT_EQUAL(kUnknown, f.link.state().brightness);
 }
 

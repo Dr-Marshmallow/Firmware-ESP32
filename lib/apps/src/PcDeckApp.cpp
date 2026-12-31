@@ -1,5 +1,7 @@
 #include "PcDeckApp.h"
 
+#include <string>
+
 #include "UiFonts.h"
 
 namespace {
@@ -89,8 +91,8 @@ void PcDeckApp::buildControls(lv_obj_t* page) {
     lv_slider_set_range(brightness_.slider, kMinBrightness, 100);
 
     cpu_ = createMeter(page, "CPU", false);
+    gpu_ = createMeter(page, "GPU", false);
     ram_ = createMeter(page, "RAM", false);
-    temperature_ = createMeter(page, "Temperatura", false);
 }
 
 void PcDeckApp::buildClaude(lv_obj_t* page) {
@@ -199,9 +201,9 @@ void PcDeckApp::showState(uint32_t nowMs) {
     updateSlider(volume_, state.volume, nowMs);
     updateSlider(brightness_, state.brightness, nowMs);
     lv_label_set_text(muteIcon_, state.mute ? LV_SYMBOL_MUTE : LV_SYMBOL_VOLUME_MAX);
-    showMeter(cpu_, state.cpu, "%");
-    showMeter(ram_, state.ram, "%");
-    showMeter(temperature_, state.temperature, " °C");
+    showMeter(cpu_, state.cpu, state.temperature);
+    showMeter(gpu_, state.gpu, state.gpuTemperature);
+    showMeter(ram_, state.ram);
 }
 
 void PcDeckApp::updateSlider(Slider& slider, int value, uint32_t nowMs) {
@@ -221,15 +223,12 @@ void PcDeckApp::showSlider(const Slider& slider, int value) {
     lv_slider_set_value(slider.slider, value, LV_ANIM_OFF);
 }
 
-void PcDeckApp::showMeter(const Meter& meter, int value, const char* unit) {
-    if (value == kUnknown) {
-        lv_label_set_text(meter.value, "n/d");
-        lv_bar_set_value(meter.bar, 0, LV_ANIM_OFF);
-        return;
-    }
-    lv_label_set_text_fmt(meter.value, "%d%s", value, unit);
-    lv_bar_set_value(meter.bar, value, LV_ANIM_OFF);
-    lv_obj_set_style_bg_color(meter.bar, levelColor(value), LV_PART_INDICATOR);
+void PcDeckApp::showMeter(const Meter& meter, int percent, int temperature) {
+    std::string text = percent == kUnknown ? "n/d" : std::to_string(percent) + "%";
+    if (temperature != kUnknown) text = std::to_string(temperature) + " °C   " + text;
+    lv_label_set_text(meter.value, text.c_str());
+    lv_bar_set_value(meter.bar, percent == kUnknown ? 0 : percent, LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(meter.bar, levelColor(percent), LV_PART_INDICATOR);
 }
 
 void PcDeckApp::showClaude() {
@@ -239,7 +238,7 @@ void PcDeckApp::showClaude() {
     lv_obj_set_hidden(claudeError_, usage.error.empty());
 
     const auto show = [](const Meter& meter, const UsageWindow& window) {
-        showMeter(meter, window.percent, "%");
+        showMeter(meter, window.percent);
         if (window.reset.empty()) {
             lv_label_set_text(meter.note, "");
         } else {
