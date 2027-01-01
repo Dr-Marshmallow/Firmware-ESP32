@@ -18,15 +18,26 @@
 #include "Shell.h"
 
 namespace {
-constexpr int kWidth = 240;
-constexpr int kHeight = 320;
+uint16_t frame[240 * 320];
 
-uint16_t frame[kWidth * kHeight];
+int screenWidth() { return lv_display_get_horizontal_resolution(lv_display_get_default()); }
+int screenHeight() { return lv_display_get_vertical_resolution(lv_display_get_default()); }
 uint32_t now = 0;
 lv_point_t finger = {0, 0};
 bool pressed = false;
 
-FakeHal hal;
+/// Come la scheda, ruotando adatta le dimensioni dell'interfaccia.
+class UiHal : public FakeHal {
+public:
+    void setRotation(uint8_t quarterTurns) override {
+        FakeHal::setRotation(quarterTurns);
+        const bool landscape = quarterTurns & 1;
+        lv_display_set_resolution(lv_display_get_default(), landscape ? 320 : 240,
+                                  landscape ? 240 : 320);
+    }
+};
+
+UiHal hal;
 Settings settings(hal);
 FakeChannel channel;
 PcLink pc(channel);
@@ -61,9 +72,10 @@ void tap(int x, int y) {
 void snapshot(const char* name) {
     const char* dir = std::getenv("SNAPSHOT_DIR");
     if (!dir) return;
-    std::FILE* file = std::fopen((std::string(dir) + "/" + name + ".ppm").c_str(), "wb");
+    const std::string suffix = screenWidth() > screenHeight() ? "-landscape.ppm" : ".ppm";
+    std::FILE* file = std::fopen((std::string(dir) + "/" + name + suffix).c_str(), "wb");
     TEST_ASSERT_NOT_NULL(file);
-    std::fprintf(file, "P6 %d %d 255\n", kWidth, kHeight);
+    std::fprintf(file, "P6 %d %d 255\n", screenWidth(), screenHeight());
     for (const uint16_t p : frame) {
         const unsigned char rgb[] = {static_cast<unsigned char>((p >> 11) * 255 / 31),
                                      static_cast<unsigned char>((p >> 5 & 63) * 255 / 63),
@@ -103,7 +115,7 @@ void begin() {
     lv_tick_set_cb([] { return now; });
     lv_log_register_print_cb([](lv_log_level_t, const char* message) { std::puts(message); });
 
-    lv_display_t* display = lv_display_create(kWidth, kHeight);
+    lv_display_t* display = lv_display_create(240, 320);
     lv_display_set_flush_cb(
         display, [](lv_display_t* d, const lv_area_t*, uint8_t*) { lv_display_flush_ready(d); });
     lv_display_set_buffers(display, frame, nullptr, sizeof(frame), LV_DISPLAY_RENDER_MODE_DIRECT);
@@ -117,7 +129,11 @@ void begin() {
 
     settings.begin();
     shell.begin(
-        kApps, kAppCount, [](size_t index) { apps.open(index); }, [] { apps.close(); });
+        kApps, kAppCount, [](size_t index) { apps.open(index); }, [] { apps.close(); },
+        [] {
+            settings.rotate();
+            apps.restart();
+        });
     run(200);
 }
 }  // namespace
@@ -148,13 +164,16 @@ void test_every_app_opens_and_closes() {
 }
 
 void test_brightness_slider_applies_and_saves_on_exit() {
+    settings.previewBrightness(Settings::kDefaultBrightness);
+    settings.saveBrightness();
+    const int saves = hal.saves;
     tapLabel("Impostazioni");
-    tap(120, 100);
+    tap(screenWidth() / 2, 100);
     const int preview = hal.brightness;
     TEST_ASSERT_INT_WITHIN(8, 55, preview);
-    TEST_ASSERT_EQUAL(0, hal.saves);
+    TEST_ASSERT_EQUAL(saves, hal.saves);
     tapBack();
-    TEST_ASSERT_EQUAL(1, hal.saves);
+    TEST_ASSERT_EQUAL(saves + 1, hal.saves);
     TEST_ASSERT_EQUAL(preview, hal.stored["brightness"]);
 }
 
@@ -234,10 +253,35 @@ void test_pc_deck_shows_claude_limits() {
     TEST_ASSERT_FALSE(lv_obj_is_hidden(findLabel("Accesso a Claude scaduto")));
 }
 
+void test_rotate_button_turns_the_screen_and_keeps_the_app_open() {
+    tapLabel("PC Deck");
+    for (const int width : {320, 240, 320, 240}) {
+        tap(screenWidth() - 20, 20);
+        TEST_ASSERT_EQUAL(width, screenWidth());
+        TEST_ASSERT_EQUAL_STRING("pc-deck", apps.current()->id);
+        TEST_ASSERT_EQUAL(width, lv_obj_get_width(lv_screen_active()));
+    }
+    TEST_ASSERT_EQUAL(0, hal.stored["rotation"]);
+}
+
+/// Tutto deve stare nello schermo, senza scorrere: vale per le due orientazioni.
+void test_main_pages_fit_without_scrolling() {
+    lv_obj_t* grid = lv_obj_get_parent(lv_obj_get_parent(findLabel("PC Deck")));
+    TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(grid));
+    tapLabel("PC Deck");
+    pcSends("{\"t\":\"claude\",\"error\":\"\",\"session\":{\"pct\":6,\"reset\":\"19:50\"},"
+            "\"week\":{\"pct\":63,\"reset\":\"dom 10:00\"}}\n");
+    lv_obj_t* meters = lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(findLabel("RAM"))));
+    TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(lv_obj_get_parent(meters)));
+    tapLabel("Claude");
+    lv_obj_t* week = lv_obj_get_parent(findLabel("Reset: dom 10:00"));
+    TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(lv_obj_get_parent(week)));
+}
+
 void test_display_test_shows_touch_position() {
     tapLabel("Test schermo");
-    touch(60, 250);
-    TEST_ASSERT_NOT_NULL(findLabel("x: 60  y: 250"));
+    touch(60, 200);
+    TEST_ASSERT_NOT_NULL(findLabel("x: 60  y: 200"));
 }
 
 void test_screen_savers_fill_the_screen_until_touched() {
@@ -245,20 +289,21 @@ void test_screen_savers_fill_the_screen_until_touched() {
     for (size_t i = 0; i < kScreenSaverCount; ++i) {
         lv_obj_t* choice = findLabel(kScreenSavers[i].name);
         TEST_ASSERT_NOT_NULL(choice);
-        const uint16_t header = frame[5 * kWidth + 120];
+        const int headerPixel = 5 * screenWidth() + 120;
+        const uint16_t header = frame[headerPixel];
         tapLabel(kScreenSavers[i].name);
         run(3000);
         snapshot(("screen-saver-" + std::to_string(i)).c_str());
         lv_obj_t* canvas = lv_obj_get_child(lv_screen_active(), -1);
         TEST_ASSERT_FALSE(lv_obj_is_hidden(canvas));
-        TEST_ASSERT_EQUAL(kWidth, lv_obj_get_width(canvas));
-        TEST_ASSERT_EQUAL(kHeight, lv_obj_get_height(canvas));
+        TEST_ASSERT_EQUAL(screenWidth(), lv_obj_get_width(canvas));
+        TEST_ASSERT_EQUAL(screenHeight(), lv_obj_get_height(canvas));
 
         // Il tocco sopra al tasto Indietro chiude lo screen saver, non l'app.
         tapBack();
         TEST_ASSERT_TRUE(lv_obj_is_hidden(canvas));
         TEST_ASSERT_NOT_NULL(apps.current());
-        TEST_ASSERT_EQUAL_HEX16(header, frame[5 * kWidth + 120]);
+        TEST_ASSERT_EQUAL_HEX16(header, frame[headerPixel]);
     }
 }
 
@@ -270,9 +315,7 @@ void test_app_can_close_while_a_screen_saver_runs() {
     TEST_ASSERT_NULL(apps.current());
 }
 
-int main() {
-    begin();
-    UNITY_BEGIN();
+void runAll() {
     RUN_TEST(test_home_lists_every_app);
     RUN_TEST(test_every_app_opens_and_closes);
     RUN_TEST(test_brightness_slider_applies_and_saves_on_exit);
@@ -280,8 +323,19 @@ int main() {
     RUN_TEST(test_pc_deck_shows_state_and_sends_controls);
     RUN_TEST(test_pc_deck_launches_apps_and_shows_errors);
     RUN_TEST(test_pc_deck_shows_claude_limits);
+    RUN_TEST(test_main_pages_fit_without_scrolling);
     RUN_TEST(test_display_test_shows_touch_position);
     RUN_TEST(test_screen_savers_fill_the_screen_until_touched);
     RUN_TEST(test_app_can_close_while_a_screen_saver_runs);
+}
+
+int main() {
+    begin();
+    UNITY_BEGIN();
+    runAll();
+    RUN_TEST(test_rotate_button_turns_the_screen_and_keeps_the_app_open);
+    // Di nuovo tutto, in orizzontale.
+    tap(screenWidth() - 20, 20);
+    runAll();
     return UNITY_END();
 }

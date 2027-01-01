@@ -2,11 +2,20 @@
 
 namespace {
 constexpr char kBrightnessKey[] = "brightness";
+constexpr char kRotationKey[] = "rotation";
 }
 
 void Settings::begin() {
     previewBrightness(hal_.loadInt(kBrightnessKey, kDefaultBrightness));
     savedBrightness_ = brightness_;
+    rotation_ = static_cast<uint8_t>(hal_.loadInt(kRotationKey, 0) & 3);
+    hal_.setRotation(rotation_);
+}
+
+void Settings::rotate() {
+    rotation_ = (rotation_ + 1) & 3;
+    hal_.setRotation(rotation_);
+    hal_.saveInt(kRotationKey, rotation_);
 }
 
 void Settings::previewBrightness(int32_t percent) {

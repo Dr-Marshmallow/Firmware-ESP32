@@ -3,12 +3,13 @@
 #include <utility>
 
 #include "UiFonts.h"
+#include "UiLayout.h"
 
 namespace {
 constexpr int32_t kHeaderHeight = 40;
-constexpr int32_t kPadding = 10;
-constexpr int32_t kTileWidth = 105;
-constexpr int32_t kTileHeight = 80;  // Tre righe riempiono lo schermo senza scorrere.
+using ui::kPadding;
+// In verticale tre righe riempiono lo schermo senza scorrere; in orizzontale due.
+constexpr int32_t kTileHeight = 80;
 
 /// Contenitore trasparente, senza bordi né margini.
 lv_obj_t* createPlainContainer(lv_obj_t* parent) {
@@ -39,12 +40,27 @@ lv_obj_t* createTitle(lv_obj_t* header, const char* text) {
     lv_obj_set_style_text_font(title, &ui_font_20, 0);
     return title;
 }
+
+/// Pulsante trasparente della barra superiore, con una sola icona.
+lv_obj_t* createHeaderButton(lv_obj_t* header, const char* symbol) {
+    lv_obj_t* button = lv_button_create(header);
+    lv_obj_set_size(button, 48, kHeaderHeight - 4);
+    lv_obj_set_style_bg_opa(button, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_shadow_width(button, 0, 0);
+    lv_obj_t* icon = lv_label_create(button);
+    lv_label_set_text(icon, symbol);
+    lv_obj_set_style_text_font(icon, &ui_font_20, 0);
+    lv_obj_set_style_text_color(icon, lv_color_white(), 0);
+    lv_obj_center(icon);
+    return button;
+}
 }  // namespace
 
 void Shell::begin(const AppDescriptor* apps, size_t count, LaunchHandler onLaunch,
-                  BackHandler onBack) {
+                  BackHandler onBack, RotateHandler onRotate) {
     onLaunch_ = std::move(onLaunch);
     onBack_ = std::move(onBack);
+    onRotate_ = std::move(onRotate);
 
     lv_display_t* display = lv_display_get_default();
     lv_theme_t* theme =
@@ -53,25 +69,41 @@ void Shell::begin(const AppDescriptor* apps, size_t count, LaunchHandler onLaunc
     lv_display_set_theme(display, theme);
 
     home_ = createScreen();
-    lv_obj_t* title = createTitle(createHeader(home_), "Applicazioni");
+    lv_obj_t* header = createHeader(home_);
+    lv_obj_t* title = createTitle(header, "Applicazioni");
     lv_obj_align(title, LV_ALIGN_LEFT_MID, kPadding, 0);
+    addRotateButton(header);
 
     grid_ = createPlainContainer(home_);
     lv_obj_set_flex_grow(grid_, 1);
     lv_obj_set_flex_flow(grid_, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_style_pad_all(grid_, kPadding, 0);
-    lv_obj_set_style_pad_gap(grid_, kPadding, 0);
     lv_obj_set_scroll_dir(grid_, LV_DIR_VER);
 
     for (size_t i = 0; i < count; ++i) addTile(apps[i], i);
+    fitTiles();
     lv_screen_load(home_);
+}
+
+void Shell::addRotateButton(lv_obj_t* header) {
+    lv_obj_t* button = createHeaderButton(header, LV_SYMBOL_LOOP);
+    lv_obj_align(button, LV_ALIGN_RIGHT_MID, -2, 0);
+    lv_obj_add_event_cb(button, onRotateClicked, LV_EVENT_CLICKED, this);
+}
+
+void Shell::fitTiles() {
+    lv_obj_set_style_pad_all(grid_, ui::gridGap(), 0);
+    lv_obj_set_style_pad_gap(grid_, ui::gridGap(), 0);
+    const int32_t width = ui::gridItemWidth();
+    for (uint32_t i = 0; i < lv_obj_get_child_count(grid_); ++i) {
+        lv_obj_set_width(lv_obj_get_child(grid_, static_cast<int32_t>(i)), width);
+    }
 }
 
 void Shell::addTile(const AppDescriptor& app, size_t index) {
     lv_obj_t* tile = lv_button_create(grid_);
-    lv_obj_set_size(tile, kTileWidth, kTileHeight);
+    lv_obj_set_height(tile, kTileHeight);
     lv_obj_set_style_pad_ver(tile, 6, 0);
-    lv_obj_set_style_pad_hor(tile, 2, 0);
+    lv_obj_set_style_pad_hor(tile, 0, 0);
     lv_obj_set_style_bg_color(tile, lv_palette_darken(LV_PALETTE_BLUE_GREY, 3), 0);
     lv_obj_set_user_data(tile, reinterpret_cast<void*>(index));
     lv_obj_add_event_cb(tile, onTileClicked, LV_EVENT_CLICKED, this);
@@ -93,17 +125,10 @@ lv_obj_t* Shell::openAppView(const AppDescriptor& app) {
     appScreen_ = createScreen();
     lv_obj_t* header = createHeader(appScreen_);
 
-    lv_obj_t* back = lv_button_create(header);
-    lv_obj_set_size(back, 48, kHeaderHeight - 4);
+    lv_obj_t* back = createHeaderButton(header, LV_SYMBOL_LEFT);
     lv_obj_align(back, LV_ALIGN_LEFT_MID, 2, 0);
-    lv_obj_set_style_bg_opa(back, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_shadow_width(back, 0, 0);
     lv_obj_add_event_cb(back, onBackClicked, LV_EVENT_CLICKED, this);
-    lv_obj_t* arrow = lv_label_create(back);
-    lv_label_set_text(arrow, LV_SYMBOL_LEFT);
-    lv_obj_set_style_text_font(arrow, &ui_font_20, 0);
-    lv_obj_set_style_text_color(arrow, lv_color_white(), 0);
-    lv_obj_center(arrow);
+    addRotateButton(header);
 
     lv_obj_t* title = createTitle(header, app.name);
     lv_obj_align(title, LV_ALIGN_LEFT_MID, 56, 0);
@@ -130,4 +155,10 @@ void Shell::onTileClicked(lv_event_t* event) {
 
 void Shell::onBackClicked(lv_event_t* event) {
     static_cast<Shell*>(lv_event_get_user_data(event))->onBack_();
+}
+
+void Shell::onRotateClicked(lv_event_t* event) {
+    auto* self = static_cast<Shell*>(lv_event_get_user_data(event));
+    self->onRotate_();
+    self->fitTiles();
 }

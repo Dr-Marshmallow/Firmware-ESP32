@@ -24,11 +24,19 @@ bool AppManager::open(const char* id) {
 
 void AppManager::close() { request_ = Request::Close; }
 
+void AppManager::restart() {
+    if (app_) request_ = Request::Restart;
+}
+
 void AppManager::update(uint32_t nowMs) {
     // Azzerata prima di eseguirla: onStart() e onStop() possono fare nuove richieste.
     const Request request = std::exchange(request_, Request::None);
     if (request == Request::Close) {
         stop();
+    } else if (request == Request::Restart && app_) {
+        const AppDescriptor& same = *current_;
+        stop();
+        start(same);
     } else if (request == Request::Open && requested_ != current_) {
         const AppDescriptor& next = *requested_;
         stop();

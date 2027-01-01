@@ -3,6 +3,7 @@
 #include <array>
 
 #include "Random.h"
+#include "Scene.h"
 #include "ScreenSaver.h"
 
 /**
@@ -40,9 +41,9 @@ private:
     void updateHeat();
     void updateSparks(float seconds);
 
-    void drawHearth(const Frame& frame) const;
-    void drawFlames(const Frame& frame) const;
-    void drawSparks(const Frame& frame) const;
+    void drawHearth(const Scene& scene) const;
+    void drawFlames(const Scene& scene) const;
+    void drawSparks(const Scene& scene) const;
 
     /// Intensità della luce da un lato, tra 0 e 256.
     int flicker(int side) const;

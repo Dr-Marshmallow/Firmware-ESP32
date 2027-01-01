@@ -4,10 +4,10 @@
 
 #include "ScreenSaverRegistry.h"
 #include "UiFonts.h"
+#include "UiLayout.h"
 
 namespace {
 constexpr uint32_t kFrameMs = 40;
-constexpr int32_t kChoiceHeight = 56;
 }  // namespace
 
 void ScreenSaverApp::onStart(lv_obj_t* parent) {
@@ -18,9 +18,10 @@ void ScreenSaverApp::onStart(lv_obj_t* parent) {
     lv_label_set_text(message_, "Scegli lo screen saver.\nPer uscire tocca lo schermo.");
     lv_obj_set_width(message_, lv_pct(100));
 
+    const int32_t choiceHeight = ui::isLandscape() ? 38 : 56;
     for (size_t i = 0; i < kScreenSaverCount; ++i) {
         lv_obj_t* choice = lv_button_create(parent);
-        lv_obj_set_size(choice, lv_pct(100), kChoiceHeight);
+        lv_obj_set_size(choice, lv_pct(100), choiceHeight);
         lv_obj_set_style_bg_color(choice, lv_palette_darken(LV_PALETTE_BLUE_GREY, 3), 0);
         lv_obj_set_user_data(choice, reinterpret_cast<void*>(i));
         lv_obj_add_event_cb(choice, onChosen, LV_EVENT_CLICKED, this);
@@ -48,8 +49,8 @@ void ScreenSaverApp::onTick(uint32_t nowMs) {
 }
 
 void ScreenSaverApp::play(size_t index) {
-    const int32_t width = lv_display_get_horizontal_resolution(nullptr);
-    const int32_t height = lv_display_get_vertical_resolution(nullptr);
+    const int32_t width = lv_display_get_horizontal_resolution(lv_display_get_default());
+    const int32_t height = lv_display_get_vertical_resolution(lv_display_get_default());
     // L'immagine occupa circa 150 KB: si crea solo quando serve.
     pixels_.reset(new (std::nothrow) uint16_t[static_cast<size_t>(width * height)]());
     if (pixels_) saver_ = kScreenSavers[index].create(lv_tick_get());

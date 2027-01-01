@@ -114,6 +114,19 @@ void test_reopening_the_current_app_does_not_restart_it() {
     f.expect({"tick"});
 }
 
+void test_restart_recreates_only_an_open_app() {
+    Fixture f;
+    f.manager.restart();
+    f.manager.update(0);
+    f.expect({});
+    f.manager.open("one");
+    f.manager.update(0);
+    f.context.events.clear();
+    f.manager.restart();
+    f.manager.update(0);
+    f.expect({"stop", "home", "destroy", "view:one", "start", "tick"});
+}
+
 void test_unknown_apps_are_rejected() {
     Fixture f;
     TEST_ASSERT_FALSE(f.manager.open("missing"));
@@ -137,6 +150,7 @@ int main() {
     RUN_TEST(test_app_can_close_itself);
     RUN_TEST(test_opening_another_app_closes_the_first);
     RUN_TEST(test_reopening_the_current_app_does_not_restart_it);
+    RUN_TEST(test_restart_recreates_only_an_open_app);
     RUN_TEST(test_unknown_apps_are_rejected);
     RUN_TEST(test_failed_creation_stays_on_home);
     return UNITY_END();

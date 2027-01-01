@@ -3,6 +3,7 @@
 #include <string>
 
 #include "UiFonts.h"
+#include "UiLayout.h"
 
 namespace {
 constexpr uint32_t kSendIntervalMs = 60;
@@ -27,6 +28,16 @@ lv_obj_t* createRow(lv_obj_t* parent) {
     return row;
 }
 
+/// Gruppo di controlli: in orizzontale due gruppi stanno fianco a fianco.
+lv_obj_t* createGroup(lv_obj_t* page) {
+    lv_obj_t* group = lv_obj_create(page);
+    lv_obj_remove_style_all(group);
+    lv_obj_set_size(group, ui::isLandscape() ? 140 : lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(group, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(group, 6, 0);
+    return group;
+}
+
 lv_color_t levelColor(int value) {
     if (value >= 80) return lv_palette_main(LV_PALETTE_RED);
     if (value >= 50) return lv_palette_main(LV_PALETTE_AMBER);
@@ -42,7 +53,7 @@ void PcDeckApp::onStart(lv_obj_t* parent) {
     waiting_ = lv_label_create(parent);
     lv_label_set_text(waiting_,
                       LV_SYMBOL_USB
-                      "\n\nIn attesa del PC\n\nCollega la scheda via USB e avvia PC Deck sul computer.");
+                      "\n\nIn attesa del PC\n\nCollega la scheda via USB. Su un PC nuovo apri l'unità PC Deck e avvia l'installazione.");
     lv_obj_set_width(waiting_, 200);
     lv_obj_set_style_text_align(waiting_, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_center(waiting_);
@@ -75,10 +86,14 @@ void PcDeckApp::onStart(lv_obj_t* parent) {
 }
 
 void PcDeckApp::buildControls(lv_obj_t* page) {
-    makeColumn(page, 6);
+    lv_obj_set_flex_flow(page, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_all(page, ui::kPadding, 0);
+    lv_obj_set_style_pad_row(page, 6, 0);
+    lv_obj_set_style_pad_column(page, 20, 0);
     lv_obj_set_scrollable(page, false);
 
-    createSlider(volume_, page, "Volume", &PcLink::setVolume);
+    lv_obj_t* controls = createGroup(page);
+    createSlider(volume_, controls, "Volume", &PcLink::setVolume);
     lv_obj_t* mute = lv_button_create(lv_obj_get_parent(volume_.slider));
     lv_obj_set_size(mute, 38, 30);
     lv_obj_add_event_cb(mute, onMuteClicked, LV_EVENT_CLICKED, this);
@@ -86,13 +101,14 @@ void PcDeckApp::buildControls(lv_obj_t* page) {
     lv_label_set_text(muteIcon_, LV_SYMBOL_VOLUME_MAX);
     lv_obj_center(muteIcon_);
 
-    createSlider(brightness_, page, "Luminosità", &PcLink::setBrightness);
+    createSlider(brightness_, controls, "Luminosità", &PcLink::setBrightness);
     // A zero alcuni schermi si spengono del tutto.
     lv_slider_set_range(brightness_.slider, kMinBrightness, 100);
 
-    cpu_ = createMeter(page, "CPU", false);
-    gpu_ = createMeter(page, "GPU", false);
-    ram_ = createMeter(page, "RAM", false);
+    lv_obj_t* meters = createGroup(page);
+    cpu_ = createMeter(meters, "CPU", false);
+    gpu_ = createMeter(meters, "GPU", false);
+    ram_ = createMeter(meters, "RAM", false);
 }
 
 void PcDeckApp::buildClaude(lv_obj_t* page) {
@@ -107,8 +123,8 @@ void PcDeckApp::rebuildApps() {
     appsRevision_ = pc_.appsRevision();
     lv_obj_clean(appsPage_);
     lv_obj_set_flex_flow(appsPage_, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_style_pad_all(appsPage_, 10, 0);
-    lv_obj_set_style_pad_gap(appsPage_, 10, 0);
+    lv_obj_set_style_pad_all(appsPage_, ui::gridGap(), 0);
+    lv_obj_set_style_pad_gap(appsPage_, ui::gridGap(), 0);
 
     if (pc_.apps().empty()) {
         lv_obj_t* label = lv_label_create(appsPage_);
@@ -118,7 +134,7 @@ void PcDeckApp::rebuildApps() {
     }
     for (size_t i = 0; i < pc_.apps().size(); ++i) {
         lv_obj_t* button = lv_button_create(appsPage_);
-        lv_obj_set_size(button, 105, 52);
+        lv_obj_set_size(button, ui::gridItemWidth(), 52);
         lv_obj_set_style_bg_color(button, lv_palette_darken(LV_PALETTE_BLUE_GREY, 3), 0);
         lv_obj_set_style_pad_all(button, 4, 0);
         lv_obj_set_user_data(button, reinterpret_cast<void*>(i));

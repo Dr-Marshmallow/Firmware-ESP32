@@ -25,8 +25,15 @@ public:
     /// Salva la luminosità attuale, se è cambiata: la flash ha scritture limitate.
     void saveBrightness();
 
+    /// Quarti di giro dello schermo, da 0 a 3.
+    uint8_t rotation() const { return rotation_; }
+
+    /// Ruota lo schermo di un quarto di giro e salva la scelta.
+    void rotate();
+
 private:
     Hal& hal_;
     uint8_t brightness_ = kDefaultBrightness;
     uint8_t savedBrightness_ = kDefaultBrightness;
+    uint8_t rotation_ = 0;
 };

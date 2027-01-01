@@ -4,6 +4,8 @@
 #include <esp_heap_caps.h>
 #include <lvgl.h>
 
+#include "UsbChannel.h"
+
 namespace {
 constexpr size_t kBufferLines = 40;
 constexpr size_t kBufferBytes = Display::kWidth * kBufferLines * sizeof(uint16_t);
@@ -34,8 +36,15 @@ void readTouch(lv_indev_t* indev, lv_indev_data_t* data) {
 
 uint32_t tick() { return millis(); }
 
-void log(lv_log_level_t, const char* message) { Serial.print(message); }
+void log(lv_log_level_t, const char* message) { usbSerial.print(message); }
 }  // namespace
+
+void lvglPortRotate(Display& display, uint8_t quarterTurns) {
+    display.waitDMA();
+    display.setRotation(quarterTurns);
+    // Il pannello ruota da solo: a LVGL servono solo le nuove dimensioni.
+    lv_display_set_resolution(lv_display_get_default(), display.width(), display.height());
+}
 
 bool lvglPortBegin(Display& display) {
     void* buffer1 = heap_caps_malloc(kBufferBytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);

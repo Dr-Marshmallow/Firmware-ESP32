@@ -8,7 +8,7 @@ import numpy as np
 
 from noise import fbm3, mix, noise3, smoothstep
 
-WIDTH, HEIGHT, SAMPLES = 240, 320, 2
+WIDTH, HEIGHT, SAMPLES = 320, 320, 2
 CAMERA = np.array([0.0, 1.2, 0.0], np.float32)
 PITCH = np.radians(11.0)
 HALF_VIEW = 0.62  # Metà altezza dell'immagine a distanza 1.

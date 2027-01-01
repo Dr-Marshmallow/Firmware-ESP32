@@ -22,6 +22,7 @@ struct FishSpec {
 
 // I pesci fino a kFarFishCount passano dietro alle piante.
 constexpr size_t kFarFishCount = 9;
+constexpr float kTopMargin = 30;  // Distanza dei pesci dal bordo alto dello schermo.
 constexpr float kOut = 70;  // Margine fuori dallo schermo in cui i pesci si girano.
 constexpr FishSpec kFish[] = {
     {&kChromis, 0.62f, 0.42f, 26, 2.6f, -kOut, 240 + kOut, 70, 190, -1, 0, 0},
@@ -63,6 +64,8 @@ constexpr Vent kVents[] = {{118, 292}, {34, 236}, {206, 246}};
 constexpr uint32_t kHazeColor = rgb565::spread(rgb565::pack(8, 92, 150));
 constexpr int kRaySlope = 88;  // Inclinazione dei raggi, in 256esimi di pixel per riga.
 constexpr int kHorizon = 236;
+
+constexpr int kImageLeft = Scene::kCenterX - kReefWidth / 2;
 
 /// Trama dei riflessi in 256esimi di pixel: si ripete, quindi basta il resto.
 constexpr int kCausticsWrap = kCausticsSize * 256 - 1;
@@ -145,7 +148,8 @@ Aquarium::Aquarium(uint32_t seed) : random_(seed) {
         decide(i);
     }
     for (Speck& speck : specks_) {
-        speck = {random_.range(0, 240), random_.range(0, 320), random_.range(0.3f, 1.0f)};
+        speck = {random_.range(kImageLeft, kImageLeft + kReefWidth), random_.range(0, kReefHeight),
+                 random_.range(0.3f, 1.0f)};
     }
 }
 
@@ -155,17 +159,21 @@ bool Aquarium::draw(const Frame& frame, uint32_t elapsedMs) {
     clockMs_ += elapsedMs;
     const float seconds = static_cast<float>(elapsedMs) / 1000.0f;
 
+    const Scene scene(frame);
+    left_ = static_cast<float>(scene.left);
+    top_ = static_cast<float>(scene.top);
+
     updateRays();
     for (size_t i = 0; i < kFishCount; ++i) updateFish(i, seconds);
     updateBubbles(seconds);
 
-    drawReef(frame);
-    for (size_t i = 0; i < kFarFishCount; ++i) drawFish(frame, i);
-    drawPlants(frame, false);
-    for (size_t i = kFarFishCount; i < kFishCount; ++i) drawFish(frame, i);
-    drawPlants(frame, true);
-    drawSpecks(frame, seconds);
-    drawBubbles(frame);
+    drawReef(scene);
+    for (size_t i = 0; i < kFarFishCount; ++i) drawFish(scene, i);
+    drawPlants(scene, false);
+    for (size_t i = kFarFishCount; i < kFishCount; ++i) drawFish(scene, i);
+    drawPlants(scene, true);
+    drawSpecks(scene, seconds);
+    drawBubbles(scene);
     return true;
 }
 
@@ -176,7 +184,7 @@ void Aquarium::decide(size_t index) {
     Fish& fish = fish_[index];
     fish.decisionTimer = random_.range(2.5f, 8.0f);
     fish.targetSpeed = spec.speed * random_.range(0.45f, 1.35f);
-    fish.targetY = random_.range(spec.top, spec.bottom);
+    fish.targetY = random_.range(std::max(spec.top, top_ + kTopMargin), spec.bottom);
     const bool onScreen = fish.x > 40 && fish.x < 200;
     if (onScreen && random_.next() % 6 == 0) fish.facingRight = !fish.facingRight;
 }
@@ -199,8 +207,10 @@ void Aquarium::updateFish(size_t index, float seconds) {
         fish.targetY = leader.y + spec.offsetY;
     } else {
         if (fish.decisionTimer <= 0) decide(index);
-        if (fish.x < spec.left) fish.facingRight = true;
-        if (fish.x > spec.right) fish.facingRight = false;
+        // Chi esce dallo schermo in verticale esce anche da quello, più largo, orizzontale.
+        const float extra = spec.left < 0 ? -left_ : 0;
+        if (fish.x < spec.left - extra) fish.facingRight = true;
+        if (fish.x > spec.right + extra) fish.facingRight = false;
     }
 
     fish.speed += (fish.targetSpeed - fish.speed) * std::min(1.0f, seconds * 1.2f);
@@ -253,13 +263,13 @@ void Aquarium::updateRays() {
 }
 
 uint8_t Aquarium::rayAt(int x, int y) const {
-    const int i = x + (y * kRaySlope >> 8);
+    const int i = x - kImageLeft + (y * kRaySlope >> 8);
     return rays_[static_cast<size_t>(std::clamp<int>(i, 0, static_cast<int>(rays_.size()) - 1))];
 }
 
 // --- Disegno -----------------------------------------------------------------------------
 
-void Aquarium::drawReef(const Frame& frame) const {
+void Aquarium::drawReef(const Scene& scene) const {
     // Due copie della trama scorrono in direzioni diverse: dove sono entrambe chiare
     // si formano le linee di luce che si vedono sul fondo del mare.
     const auto drift = [this](uint32_t msPerPixel) {
@@ -269,14 +279,14 @@ void Aquarium::drawReef(const Frame& frame) const {
     const int secondU = drift(150);
     const int firstV = drift(130);
     const int secondV = drift(170);
-    const int width = std::min(frame.width, kReefWidth);
-    const int height = std::min(frame.height, kReefHeight);
+    const int left = std::max(scene.left, kImageLeft);
+    const int right = std::min(scene.right, kImageLeft + kReefWidth);
 
-    for (int y = 0; y < height; ++y) {
-        uint16_t* out = frame.pixels + y * frame.width;
-        const uint16_t* color = kReefPixels + y * kReefWidth;
-        const uint8_t* lit = kReefLight + y * kReefWidth;
-        const uint8_t* ray = rays_.data() + (y * kRaySlope >> 8);
+    for (int y = std::max(scene.top, 0); y < kReefHeight; ++y) {
+        uint16_t* out = scene.at(left, y);
+        const uint16_t* color = kReefPixels + y * kReefWidth - kImageLeft;
+        const uint8_t* lit = kReefLight + y * kReefWidth - kImageLeft;
+        const uint8_t* ray = rays_.data() + (y * kRaySlope >> 8) - kImageLeft;
         const uint8_t* dither = kDither[y & 3];
 
         // I raggi si indeboliscono scendendo; anche il fondo ne conserva una parte.
@@ -287,9 +297,9 @@ void Aquarium::drawReef(const Frame& frame) const {
         const int rowV = y < kHorizon ? y * 256 : (kHorizon + 2400 / 14) * 256 - 2400 * 256 / below;
         const CausticRow first(rowV + firstV);
         const CausticRow second(rowV * 5 / 4 - secondV);
-        int u = -120 * stepU;
+        int u = (left - Scene::kCenterX) * stepU;
 
-        for (int x = 0; x < width; ++x, u += stepU) {
+        for (int x = left; x < right; ++x, ++out, u += stepU) {
             uint32_t level = 256 - rayDepth + (rayDepth * ray[x] >> 8);
             if (lit[x] > 8) {
                 const uint32_t a = first.at(u + firstU);
@@ -298,19 +308,22 @@ void Aquarium::drawReef(const Frame& frame) const {
                 level -= level * ((255 - caustic) * lit[x] >> 8) * 105 >> 16;
             }
             const uint32_t scale = std::min<uint32_t>((level + dither[x & 3]) >> 3, 32);
-            out[x] = rgb565::join(rgb565::scale(rgb565::spread(color[x]), scale));
+            *out = rgb565::join(rgb565::scale(rgb565::spread(color[x]), scale));
         }
     }
 }
 
-void Aquarium::drawFish(const Frame& frame, size_t index) const {
+void Aquarium::drawFish(const Scene& scene, size_t index) const {
     constexpr int kSegments = 18;
     constexpr float kPivot = 0.38f;  // Punto del corpo attorno a cui il pesce si gira.
     const FishSpec& spec = kFish[index];
     const Fish& fish = fish_[index];
     const Sprite& sprite = *spec.sprite;
     const float length = static_cast<float>(sprite.width) * spec.scale;
-    if (fish.x < -length || fish.x > static_cast<float>(frame.width) + length) return;
+    if (fish.x < static_cast<float>(scene.left) - length ||
+        fish.x > static_cast<float>(scene.right) + length) {
+        return;
+    }
 
     // La spina dorsale è una curva vista dall'alto: x sullo schermo, z verso il fondo.
     float x[kSegments + 1];
@@ -355,9 +368,9 @@ void Aquarium::drawFish(const Frame& frame, size_t index) const {
         const float to = x[i + 1];
         const float width = to - from;
         if (std::fabs(width) < 0.01f) continue;
-        const int first = std::max(static_cast<int>(std::ceil(std::min(from, to) - 0.5f)), 0);
+        const int first = std::max(static_cast<int>(std::ceil(std::min(from, to) - 0.5f)), scene.left);
         const int last =
-            std::min(static_cast<int>(std::ceil(std::max(from, to) - 0.5f)), frame.width);
+            std::min(static_cast<int>(std::ceil(std::max(from, to) - 0.5f)), scene.right);
         for (int column = first; column < last; ++column) {
             const float t = (static_cast<float>(column) + 0.5f - from) / width;
             const float zoom = size[i] + (size[i + 1] - size[i]) * t;
@@ -367,9 +380,9 @@ void Aquarium::drawFish(const Frame& frame, size_t index) const {
                                            static_cast<float>(sprite.width) / kSegments * 256) -
                           128;
             const int stepV = static_cast<int>(256 / zoom);
-            const int firstRow = std::max(static_cast<int>(std::floor(top)), 0);
+            const int firstRow = std::max(static_cast<int>(std::floor(top)), scene.top);
             const int lastRow =
-                std::min(static_cast<int>(std::ceil(top + 2 * middle * zoom)), frame.height);
+                std::min(static_cast<int>(std::ceil(top + 2 * middle * zoom)), scene.bottom);
             const float firstV = (static_cast<float>(firstRow) + 0.5f - top) / zoom;
             int v = static_cast<int>(firstV * 256) - 128;
 
@@ -380,8 +393,9 @@ void Aquarium::drawFish(const Frame& frame, size_t index) const {
             const uint32_t veil =
                 std::min(static_cast<uint32_t>(haze * 32 + 0.5f), 32 - own);
 
-            uint16_t* out = frame.pixels + firstRow * frame.width + column;
-            for (int row = firstRow; row < lastRow; ++row, v += stepV, out += frame.width) {
+            if (firstRow >= lastRow) continue;
+            uint16_t* out = scene.at(column, firstRow);
+            for (int row = firstRow; row < lastRow; ++row, v += stepV, out += scene.width) {
                 const Sample s = sample(sprite, u, v);
                 if (s.opacity == 0) continue;
                 const uint32_t color =
@@ -392,7 +406,7 @@ void Aquarium::drawFish(const Frame& frame, size_t index) const {
     }
 }
 
-void Aquarium::drawPlants(const Frame& frame, bool front) const {
+void Aquarium::drawPlants(const Scene& scene, bool front) const {
     for (const PlantSpec& plant : kPlants) {
         if (plant.front != front) continue;
         const Sprite& sprite = *plant.sprite;
@@ -401,7 +415,7 @@ void Aquarium::drawPlants(const Frame& frame, bool front) const {
         const float phase = static_cast<float>(plant.x);
         for (int row = 0; row < sprite.height; ++row) {
             const int y = top + row;
-            if (y < 0 || y >= frame.height) continue;
+            if (y < scene.top || y >= scene.bottom) continue;
             // La base è ferma e la cima si muove di più, in leggero ritardo.
             const float h = 1 - static_cast<float>(row) / height;
             const float swing = wave(clockMs_, plant.periodMs, phase - h * 1.8f) +
@@ -414,17 +428,16 @@ void Aquarium::drawPlants(const Frame& frame, bool front) const {
             const uint32_t own = 24U + rayAt(plant.x, y) / 36U;
             for (int i = 0; i <= sprite.width; ++i) {
                 const int x = firstX + i;
-                if (x < 0 || x >= frame.width) continue;
+                if (x < scene.left || x >= scene.right) continue;
                 const Sample s = sample(sprite, i * 256 + offset, row * 256);
                 if (s.opacity == 0) continue;
-                rgb565::blend(frame.pixels[y * frame.width + x], rgb565::scale(s.color, own),
-                              s.opacity);
+                rgb565::blend(*scene.at(x, y), rgb565::scale(s.color, own), s.opacity);
             }
         }
     }
 }
 
-void Aquarium::drawBubbles(const Frame& frame) const {
+void Aquarium::drawBubbles(const Scene& scene) const {
     constexpr uint32_t kRim = rgb565::spread(rgb565::pack(190, 238, 250));
     constexpr uint32_t kGlint = rgb565::spread(0xFFFF);
     for (const Bubble& bubble : bubbles_) {
@@ -434,8 +447,10 @@ void Aquarium::drawBubbles(const Frame& frame) const {
         const int reach = static_cast<int>(r) + 2;
         const int cx = static_cast<int>(centerX);
         const int cy = static_cast<int>(bubble.y);
-        for (int y = std::max(cy - reach, 0); y <= std::min(cy + reach, frame.height - 1); ++y) {
-            for (int x = std::max(cx - reach, 0); x <= std::min(cx + reach, frame.width - 1); ++x) {
+        for (int y = std::max(cy - reach, scene.top); y <= std::min(cy + reach, scene.bottom - 1);
+             ++y) {
+            for (int x = std::max(cx - reach, scene.left);
+                 x <= std::min(cx + reach, scene.right - 1); ++x) {
                 const float dx = static_cast<float>(x) + 0.5f - centerX;
                 const float dy = static_cast<float>(y) + 0.5f - bubble.y;
                 const float distance = std::sqrt(dx * dx + dy * dy);
@@ -444,7 +459,7 @@ void Aquarium::drawBubbles(const Frame& frame) const {
                 // Bordo luminoso, interno quasi trasparente e un riflesso in alto.
                 const float rim = std::clamp(1 - std::fabs(distance - r + 0.4f), 0.0f, 1.0f);
                 const float opacity = inside * (0.10f + 0.50f * rim * (0.7f - 0.3f * dy / r));
-                uint16_t& pixel = frame.pixels[y * frame.width + x];
+                uint16_t& pixel = *scene.at(x, y);
                 rgb565::blend(pixel, kRim, static_cast<uint32_t>(opacity * 32));
                 const float gx = dx + r * 0.35f;
                 const float gy = dy + r * 0.40f;
@@ -455,19 +470,19 @@ void Aquarium::drawBubbles(const Frame& frame) const {
     }
 }
 
-void Aquarium::drawSpecks(const Frame& frame, float seconds) {
+void Aquarium::drawSpecks(const Scene& scene, float seconds) {
     constexpr uint32_t kColor = rgb565::spread(rgb565::pack(200, 235, 235));
     for (Speck& speck : specks_) {
         speck.x += (2.5f + 2 * wave(clockMs_, 11000, speck.depth * 20)) * speck.depth * seconds;
         speck.y += (1.5f + 2 * wave(clockMs_, 8000, speck.depth * 33)) * speck.depth * seconds;
-        if (speck.x >= 240) speck.x -= 240;
-        if (speck.x < 0) speck.x += 240;
-        if (speck.y >= 320) speck.y -= 320;
-        if (speck.y < 0) speck.y += 320;
-        const int x = static_cast<int>(speck.x);
+        if (speck.x >= kImageLeft + kReefWidth) speck.x -= kReefWidth;
+        if (speck.x < kImageLeft) speck.x += kReefWidth;
+        if (speck.y >= kReefHeight) speck.y -= kReefHeight;
+        if (speck.y < 0) speck.y += kReefHeight;
+        const int x = static_cast<int>(std::floor(speck.x));
         const int y = static_cast<int>(speck.y);
-        if (x >= frame.width || y >= frame.height) continue;
-        rgb565::blend(frame.pixels[y * frame.width + x], kColor,
+        if (x < scene.left || x >= scene.right || y < scene.top || y >= scene.bottom) continue;
+        rgb565::blend(*scene.at(x, y), kColor,
                       static_cast<uint32_t>(speck.depth * 9));
     }
 }

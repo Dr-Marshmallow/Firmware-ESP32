@@ -8,7 +8,7 @@ void SettingsApp::onStart(lv_obj_t* parent) {
     lv_obj_t* slider = lv_slider_create(parent);
     lv_slider_set_range(slider, Settings::kMinBrightness, Settings::kMaxBrightness);
     lv_slider_set_value(slider, settings_.brightness(), LV_ANIM_OFF);
-    lv_obj_set_width(slider, 190);
+    lv_obj_set_width(slider, lv_pct(86));
     lv_obj_align(slider, LV_ALIGN_TOP_MID, 0, 45);
     lv_obj_add_event_cb(slider, onSliderChanged, LV_EVENT_VALUE_CHANGED, this);
 }

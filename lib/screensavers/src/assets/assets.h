@@ -3,20 +3,20 @@
 
 #include "../Sprite.h"
 
-constexpr int kReefWidth = 240;
+constexpr int kReefWidth = 320;
 constexpr int kReefHeight = 320;
 constexpr int kCausticsSize = 64;
-extern const uint16_t kReefPixels[76800];  ///< Colori in piena luce.
-extern const uint8_t kReefLight[76800];    ///< Quanto si vedono i riflessi.
+extern const uint16_t kReefPixels[102400];  ///< Colori in piena luce.
+extern const uint8_t kReefLight[102400];    ///< Quanto si vedono i riflessi.
 extern const uint8_t kCaustics[4096];      ///< Trama dei riflessi.
 
-constexpr int kHearthWidth = 240;
+constexpr int kHearthWidth = 320;
 constexpr int kHearthHeight = 320;
 constexpr int kTurbulenceSize = 128;
-extern const uint16_t kHearthPixels[76800];  ///< Colori in piena luce.
-extern const uint8_t kHearthSide[76800];     ///< Quanta luce viene da sinistra.
-extern const uint8_t kHearthEmbers[76800];   ///< Braci e crepe incandescenti.
-extern const uint8_t kHearthFront[76800];    ///< Ciò che copre le fiamme.
+extern const uint16_t kHearthPixels[102400];  ///< Colori in piena luce.
+extern const uint8_t kHearthSide[102400];     ///< Quanta luce viene da sinistra.
+extern const uint8_t kHearthEmbers[102400];   ///< Braci e crepe incandescenti.
+extern const uint8_t kHearthFront[102400];    ///< Ciò che copre le fiamme.
 extern const uint8_t kTurbulence[16384];    ///< Rumore ripetibile.
 
 extern const Sprite kClownfish;

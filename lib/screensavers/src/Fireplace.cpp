@@ -14,6 +14,7 @@ constexpr float kHalfWidth = 54;   // Metà larghezza della base.
 constexpr float kFullHeight = 102; // Altezza di una fiamma piena.
 constexpr float kProfileReach = 1.6f;  // Il profilo copre da -1,6 a 1,6 mezze larghezze.
 constexpr int kLayers = 2;
+constexpr int kImageLeft = Scene::kCenterX - kHearthWidth / 2;
 
 /// Una lingua di fuoco: posizione e ampiezza in mezze larghezze, altezza tra 0 e 1.
 struct Tongue {
@@ -118,9 +119,10 @@ bool Fireplace::draw(const Frame& frame, uint32_t elapsedMs) {
     updateHeat();
     updateSparks(static_cast<float>(elapsedMs) / 1000.0f);
 
-    drawHearth(frame);
-    drawFlames(frame);
-    drawSparks(frame);
+    const Scene scene(frame);
+    drawHearth(scene);
+    drawFlames(scene);
+    drawSparks(scene);
     return true;
 }
 
@@ -200,16 +202,18 @@ void Fireplace::updateHeat() {
     }
 }
 
-void Fireplace::drawFlames(const Frame& frame) const {
-    const int bottom = std::min(kFireTop + (kRows - 1) * 2, frame.height);
-    const int right = std::min(kFireLeft + (kColumns - 1) * 2, frame.width);
-    for (int y = kFireTop; y < bottom; ++y) {
+void Fireplace::drawFlames(const Scene& scene) const {
+    const int top = std::max(kFireTop, scene.top);
+    const int bottom = std::min(kFireTop + (kRows - 1) * 2, scene.bottom);
+    const int left = std::max(kFireLeft, scene.left);
+    const int right = std::min(kFireLeft + (kColumns - 1) * 2, scene.right);
+    for (int y = top; y < bottom; ++y) {
         const uint8_t* a = heat_.data() + (y - kFireTop) / 2 * kColumns;
         const uint8_t* b = (y - kFireTop) & 1 ? a + kColumns : a;
-        const uint8_t* front = kHearthFront + y * kHearthWidth;
+        const uint8_t* front = kHearthFront + y * kHearthWidth - kImageLeft;
         const uint8_t* dither = kDither[y & 3];
-        uint16_t* out = frame.pixels + y * frame.width;
-        for (int x = kFireLeft; x < right; ++x) {
+        uint16_t* out = scene.at(left, y);
+        for (int x = left; x < right; ++x, ++out) {
             const int column = (x - kFireLeft) / 2;
             const int next = column + ((x - kFireLeft) & 1);
             uint32_t heat = (a[column] + a[next] + b[column] + b[next] + 2U) >> 2;
@@ -217,35 +221,35 @@ void Fireplace::drawFlames(const Frame& frame) const {
             heat = heat * (255U - front[x]) / 255;
             if (heat == 0) continue;
             heat = std::min<uint32_t>(heat + (dither[x & 3] >> 1), 255);
-            burn(out[x], heat);
+            burn(*out, heat);
         }
     }
 }
 
 // --- Focolare e scintille ----------------------------------------------------------------
 
-void Fireplace::drawHearth(const Frame& frame) const {
-    const int width = std::min(frame.width, kHearthWidth);
-    const int height = std::min(frame.height, kHearthHeight);
+void Fireplace::drawHearth(const Scene& scene) const {
+    const int left = std::max(scene.left, kImageLeft);
+    const int right = std::min(scene.right, kImageLeft + kHearthWidth);
     const int rightLight = flicker(0);
     const int leftLight = flicker(1);
     const int breath = scroll(clockMs_, 5);
 
-    for (int y = 0; y < height; ++y) {
-        uint16_t* out = frame.pixels + y * frame.width;
-        const uint16_t* color = kHearthPixels + y * kHearthWidth;
-        const uint8_t* side = kHearthSide + y * kHearthWidth;
-        const uint8_t* embers = kHearthEmbers + y * kHearthWidth;
+    for (int y = std::max(scene.top, 0); y < kHearthHeight; ++y) {
+        uint16_t* out = scene.at(left, y);
+        const uint16_t* color = kHearthPixels + y * kHearthWidth - kImageLeft;
+        const uint8_t* side = kHearthSide + y * kHearthWidth - kImageLeft;
+        const uint8_t* embers = kHearthEmbers + y * kHearthWidth - kImageLeft;
         const uint8_t* dither = kDither[y & 3];
-        for (int x = 0; x < width; ++x) {
+        for (int x = left; x < right; ++x, ++out) {
             const int light = rightLight + ((leftLight - rightLight) * side[x] >> 8);
             const auto level = static_cast<uint32_t>(light + dither[x & 3]) >> 3;
-            out[x] = rgb565::join(
+            *out = rgb565::join(
                 rgb565::scale(rgb565::spread(color[x]), std::min<uint32_t>(level, 32)));
             if (embers[x] > 6) {
                 // Le braci si ravvivano e si spengono a chiazze.
                 const int pulse = 95 + turbulence(x * 150 + breath, y * 150 - breath) * 160 / 255;
-                burn(out[x], static_cast<uint32_t>(embers[x] * pulse >> 8) * 190 >> 8);
+                burn(*out, static_cast<uint32_t>(embers[x] * pulse >> 8) * 190 >> 8);
             }
         }
     }
@@ -276,20 +280,24 @@ void Fireplace::updateSparks(float seconds) {
     }
 }
 
-void Fireplace::drawSparks(const Frame& frame) const {
+void Fireplace::drawSparks(const Scene& scene) const {
     for (const Spark& spark : sparks_) {
         if (spark.life <= 0) continue;
         const int x = static_cast<int>(spark.x);
         const int y = static_cast<int>(spark.y);
-        if (x < 1 || x >= frame.width - 1 || y < 1 || y >= frame.height - 1) continue;
+        if (x <= scene.left || x >= scene.right - 1 || y <= scene.top || y >= scene.bottom - 1) {
+            continue;
+        }
         const auto heat = static_cast<uint32_t>(std::min(spark.life * 1.6f, 1.0f) * 235);
-        uint16_t* pixel = frame.pixels + y * frame.width + x;
+        uint16_t* pixel = scene.at(x, y);
         // Salendo nella canna fumaria le scintille spariscono dietro alla facciata.
-        if (x < kHearthWidth && y < kHearthHeight && kHearthFront[y * kHearthWidth + x] > 230) {
+        const int column = x - kImageLeft;
+        if (y >= 0 && column >= 0 && column < kHearthWidth &&
+            kHearthFront[y * kHearthWidth + column] > 230) {
             continue;
         }
         glint(pixel[0], heat);
-        for (const int neighbour : {-1, 1, -frame.width, frame.width}) {
+        for (const int neighbour : {-1, 1, -scene.width, scene.width}) {
             glint(pixel[neighbour], heat / 3);
         }
     }

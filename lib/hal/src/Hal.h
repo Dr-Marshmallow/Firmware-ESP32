@@ -29,6 +29,10 @@ public:
     /// Luminosità dello schermo, da 0 a 100.
     virtual void setBrightness(uint8_t percent) = 0;
 
+    /// Ruota lo schermo di `quarterTurns` quarti di giro rispetto a quello verticale
+    /// e adatta le dimensioni dell'interfaccia.
+    virtual void setRotation(uint8_t quarterTurns) = 0;
+
     virtual SystemStatus systemStatus() = 0;
 
     /// Legge un valore dalla memoria permanente, o `fallback` se non esiste.

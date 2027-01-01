@@ -11,7 +11,7 @@ constexpr uint32_t kMiB = 1024 * 1024;
 void SystemInfoApp::onStart(lv_obj_t* parent) {
     label_ = lv_label_create(parent);
     lv_obj_set_width(label_, lv_pct(100));
-    lv_obj_set_style_text_line_space(label_, 6, 0);
+    lv_obj_set_style_text_line_space(label_, 4, 0);
     refresh();
 }
 

@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include "LvglPort.h"
 #include "Pins.h"
 #include "UsbChannel.h"
 
@@ -10,6 +11,8 @@ bool DeviceHal::begin() { return preferences_.begin("firmware", false); }
 void DeviceHal::setBrightness(uint8_t percent) {
     display_.setBrightness(static_cast<uint8_t>(percent * 255 / 100));
 }
+
+void DeviceHal::setRotation(uint8_t quarterTurns) { lvglPortRotate(display_, quarterTurns); }
 
 SystemStatus DeviceHal::systemStatus() {
     SystemStatus status{};

@@ -42,6 +42,9 @@ public:
     /// Chiede di chiudere l'app aperta.
     void close();
 
+    /// Chiede di richiudere e riaprire l'app aperta, per esempio dopo una rotazione.
+    void restart();
+
     /// Esegue le richieste in sospeso e fa avanzare l'app aperta.
     void update(uint32_t nowMs);
 
@@ -49,7 +52,7 @@ public:
     const AppDescriptor* current() const { return current_; }
 
 private:
-    enum class Request { None, Open, Close };
+    enum class Request { None, Open, Close, Restart };
 
     void start(const AppDescriptor& app);
     void stop();

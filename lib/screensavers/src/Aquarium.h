@@ -3,6 +3,7 @@
 #include <array>
 
 #include "Random.h"
+#include "Scene.h"
 #include "ScreenSaver.h"
 #include "Sprite.h"
 
@@ -22,7 +23,7 @@ public:
 private:
     static constexpr size_t kFishCount = 14;
     static constexpr size_t kBubbleCount = 22;
-    static constexpr size_t kSpeckCount = 26;
+    static constexpr size_t kSpeckCount = 34;
 
     struct Fish {
         float x, y;           ///< Centro del corpo, in pixel.
@@ -52,20 +53,22 @@ private:
     void updateBubbles(float seconds);
     void updateRays();
 
-    void drawReef(const Frame& frame) const;
-    void drawFish(const Frame& frame, size_t index) const;
-    void drawPlants(const Frame& frame, bool front) const;
-    void drawBubbles(const Frame& frame) const;
-    void drawSpecks(const Frame& frame, float seconds);
+    void drawReef(const Scene& scene) const;
+    void drawFish(const Scene& scene, size_t index) const;
+    void drawPlants(const Scene& scene, bool front) const;
+    void drawBubbles(const Scene& scene) const;
+    void drawSpecks(const Scene& scene, float seconds);
 
     /// Luce dei raggi di sole in un punto, tra 0 e 255.
     uint8_t rayAt(int x, int y) const;
 
     Random random_;
     uint32_t clockMs_ = 0;
+    float left_ = 0;  ///< Bordi dello schermo nella scena.
+    float top_ = 0;
     float bubbleTimer_ = 0;
     std::array<Fish, kFishCount> fish_;
     std::array<Bubble, kBubbleCount> bubbles_{};
     std::array<Speck, kSpeckCount> specks_;
-    std::array<uint8_t, 352> rays_{};  ///< Raggi lungo la superficie.
+    std::array<uint8_t, 432> rays_{};  ///< Raggi lungo la superficie.
 };

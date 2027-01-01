@@ -44,11 +44,25 @@ void test_saves_only_when_changed() {
     TEST_ASSERT_EQUAL(50, hal.stored["brightness"]);
 }
 
+void test_rotation_is_restored_saved_and_wraps() {
+    FakeHal hal;
+    hal.stored["rotation"] = 2;
+    Settings settings(hal);
+    settings.begin();
+    TEST_ASSERT_EQUAL(2, hal.rotation);
+    settings.rotate();
+    TEST_ASSERT_EQUAL(3, hal.stored["rotation"]);
+    settings.rotate();
+    TEST_ASSERT_EQUAL(0, hal.rotation);
+    TEST_ASSERT_EQUAL(0, settings.rotation());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_uses_default_when_nothing_is_saved);
     RUN_TEST(test_applies_saved_brightness);
     RUN_TEST(test_never_makes_the_screen_unreadable);
     RUN_TEST(test_saves_only_when_changed);
+    RUN_TEST(test_rotation_is_restored_saved_and_wraps);
     return UNITY_END();
 }

@@ -80,10 +80,11 @@ Display::Display() {
         cfg.pin_sda = pins::kI2cSda;
         cfg.pin_scl = pins::kI2cScl;
         cfg.freq = 400000;
-        cfg.x_max = kWidth - 1;
+        // Il touch è orientato come l'immagine, non come il pannello: ribaltandolo allo
+        // stesso modo LovyanGFX converte i punti in tutte e quattro le rotazioni.
+        cfg.x_min = kWidth - 1;
+        cfg.x_max = 0;
         cfg.y_max = kHeight - 1;
-        // Il touch è già orientato come l'immagine: annulla il ribaltamento del pannello.
-        cfg.offset_rotation = kMirrorX;
         cfg.bus_shared = false;
         // Reset gestito in begin(); lettura a intervalli, come negli esempi Freenove.
         cfg.pin_rst = -1;
