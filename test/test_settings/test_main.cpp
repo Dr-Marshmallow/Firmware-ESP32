@@ -50,9 +50,9 @@ void test_rotation_is_restored_saved_and_wraps() {
     Settings settings(hal);
     settings.begin();
     TEST_ASSERT_EQUAL(2, hal.rotation);
-    settings.rotate();
+    settings.setRotation(3);
     TEST_ASSERT_EQUAL(3, hal.stored["rotation"]);
-    settings.rotate();
+    settings.setRotation(0);
     TEST_ASSERT_EQUAL(0, hal.rotation);
     TEST_ASSERT_EQUAL(0, settings.rotation());
 }
@@ -62,11 +62,11 @@ void test_touch_correction_is_kept_for_each_rotation() {
     Settings settings(hal);
     settings.begin();
     settings.saveTouchCorrection({1, -2, -14, -15});
-    settings.rotate();
+    settings.setRotation(1);
     TEST_ASSERT_EQUAL(-14, hal.touchCorrection.top);  // Mai calibrata: usa l'altra.
     settings.saveTouchCorrection({0, 0, -9, -9});
     Settings again(hal);
-    for (int i = 0; i < 3; ++i) settings.rotate();
+    settings.setRotation(0);
     again.begin();
     TEST_ASSERT_EQUAL(1, hal.touchCorrection.left);
     TEST_ASSERT_EQUAL(-2, hal.touchCorrection.right);

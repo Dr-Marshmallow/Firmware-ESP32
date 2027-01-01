@@ -135,10 +135,7 @@ void begin() {
     settings.begin();
     shell.begin(
         kApps, kAppCount, [](size_t index) { apps.open(index); }, [] { apps.back(); },
-        [] {
-            settings.rotate();
-            apps.restart();
-        });
+        [] { apps.restart(); });
     run(200);
 }
 }  // namespace
@@ -173,7 +170,9 @@ void test_brightness_slider_applies_and_saves_on_exit() {
     settings.saveBrightness();
     const int saves = hal.saves;
     tapLabel("Impostazioni");
-    tap(screenWidth() / 2, 100);
+    lv_area_t area;
+    lv_obj_get_coords(lv_obj_get_sibling(findLabel("Luminosità"), 1), &area);
+    tap((area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2);
     const int preview = hal.brightness;
     TEST_ASSERT_INT_WITHIN(8, 55, preview);
     TEST_ASSERT_EQUAL(saves, hal.saves);
@@ -269,21 +268,42 @@ void test_pc_deck_shows_claude_limits() {
     TEST_ASSERT_FALSE(lv_obj_is_hidden(findLabel("Accesso a Claude scaduto")));
 }
 
-void test_rotate_button_turns_the_screen_and_keeps_the_app_open() {
-    tapLabel("PC Deck");
-    for (const int width : {320, 240, 320, 240}) {
-        tap(screenWidth() - 20, 20);
-        TEST_ASSERT_EQUAL(width, screenWidth());
-        TEST_ASSERT_EQUAL_STRING("pc-deck", apps.current()->id);
-        TEST_ASSERT_EQUAL(width, lv_obj_get_width(lv_screen_active()));
+/// Sceglie un orientamento nelle Impostazioni, che restano aperte.
+void chooseRotation(const char* name) {
+    tapLabel(name);
+    TEST_ASSERT_EQUAL_STRING("settings", apps.current()->id);
+    TEST_ASSERT_TRUE(lv_obj_has_state(lv_obj_get_parent(findLabel(name)), LV_STATE_CHECKED));
+}
+
+void test_every_orientation_can_be_chosen_directly() {
+    tapLabel("Impostazioni");
+    const int start = settings.rotation();
+    struct Choice {
+        const char* name;
+        int rotation, width;
+    };
+    constexpr Choice kChoices[] = {{"Orizz. capovolto", 3, 320}, {"Verticale", 0, 240},
+                                   {"Vert. capovolto", 2, 240}, {"Orizzontale", 1, 320},
+                                   {"Orizz. capovolto", 3, 320}, {"Orizzontale", 1, 320},
+                                   {"Verticale", 0, 240}};
+    for (const Choice& choice : kChoices) {
+        chooseRotation(choice.name);
+        TEST_ASSERT_EQUAL(choice.rotation, hal.rotation);
+        TEST_ASSERT_EQUAL(choice.rotation, hal.stored["rotation"]);
+        TEST_ASSERT_EQUAL(choice.width, screenWidth());
+        TEST_ASSERT_EQUAL(choice.width, lv_obj_get_width(lv_screen_active()));
     }
-    TEST_ASSERT_EQUAL(0, hal.stored["rotation"]);
+    if (start == 1) chooseRotation("Orizzontale");
 }
 
 /// Tutto deve stare nello schermo, senza scorrere: vale per le due orientazioni.
 void test_main_pages_fit_without_scrolling() {
     lv_obj_t* grid = lv_obj_get_parent(lv_obj_get_parent(findLabel("PC Deck")));
     TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(grid));
+    tapLabel("Impostazioni");
+    lv_obj_t* page = lv_obj_get_parent(lv_obj_get_parent(findLabel("Luminosità")));
+    TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(page));
+    tapBack();
     tapLabel("PC Deck");
     pcSends("{\"t\":\"claude\",\"error\":\"\",\"session\":{\"pct\":6,\"reset\":\"19:50\"},"
             "\"week\":{\"pct\":63,\"reset\":\"dom 10:00\"}}\n");
@@ -392,14 +412,8 @@ void test_tetris_plays_and_remembers_the_best_score() {
     snapshot("tetris");
     TEST_ASSERT_NULL(findLabel("Record 0"));
 
-    // Ruotando lo schermo la partita resta, in pausa.
-    lv_obj_t* score = findLabel("Record");
-    const std::string before = lv_label_get_text(score);
-    for (int i = 0; i < 4; ++i) {
-        tap(screenWidth() - 20, 20);
-        TEST_ASSERT_FALSE(lv_obj_is_hidden(findLabel("Pausa")));
-        TEST_ASSERT_EQUAL_STRING(before.c_str(), lv_label_get_text(findLabel("Record")));
-    }
+    tapLabel(LV_SYMBOL_PAUSE);
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(findLabel("Pausa")));
     tapLabel("Pausa");
     TEST_ASSERT_TRUE(lv_obj_is_hidden(findLabel("Pausa")));
 
@@ -438,11 +452,6 @@ void test_minesweeper_reveals_and_flags() {
     TEST_ASSERT_NULL(findLabel("0 s"));
     snapshot("minesweeper");
 
-    // Ruotando la partita resta com'era.
-    tap(screenWidth() - 20, 20);
-    TEST_ASSERT_NOT_NULL(findLabel("Fiori: 9"));
-    for (int i = 0; i < 3; ++i) tap(screenWidth() - 20, 20);
-
     for (int i = 0; i < 64 && findLabel("Fiori:"); ++i) touchField(i % 8, i / 8, 0);
     snapshot("minesweeper-over");
     TEST_ASSERT_NULL(findLabel("Fiori:"));
@@ -463,6 +472,7 @@ void test_blackjack_plays_and_remembers_the_chips() {
     tapLabel("+ 10");
     TEST_ASSERT_NOT_NULL(findLabel("Puntata: 20"));
     bool pictured = false;
+    bool saved = false;  // Dopo più mani i gettoni possono tornare quelli iniziali.
     for (int hand = 0; hand < 8; ++hand) {
         tapLabel("Gioca");
         // Con un blackjack la mano finisce subito.
@@ -471,18 +481,19 @@ void test_blackjack_plays_and_remembers_the_chips() {
         if (findLabel("Carta") && !pictured) {
             snapshot("blackjack");
             pictured = true;
-            tap(screenWidth() - 20, 20);
-            for (int i = 0; i < 3; ++i) tap(screenWidth() - 20, 20);
         }
         if (findLabel("Stai")) tapLabel("Stai");
         run(8000);
         TEST_ASSERT_NOT_NULL(findLabel("Banco: "));
+        saved = saved || hal.stored["bj-chips"] != 250;
+        const std::string chips = "Gettoni: " + std::to_string(hal.stored["bj-chips"]) + " ";
+        TEST_ASSERT_NOT_NULL(findLabel(chips.c_str()));
         if (hand == 2) snapshot("blackjack-over");
         if (findLabel("Ricomincia")) tapLabel("Ricomincia");
     }
     tapBack();
     TEST_ASSERT_NOT_NULL(findLabel("Blackjack"));
-    TEST_ASSERT_NOT_EQUAL(250, hal.stored["bj-chips"]);
+    TEST_ASSERT_TRUE(saved);
     tapBack();
 }
 
@@ -495,6 +506,7 @@ void runAll() {
     RUN_TEST(test_pc_deck_launches_apps_and_shows_errors);
     RUN_TEST(test_pc_deck_shows_claude_limits);
     RUN_TEST(test_main_pages_fit_without_scrolling);
+    RUN_TEST(test_every_orientation_can_be_chosen_directly);
     RUN_TEST(test_calibration_fixes_a_shifted_touch);
     RUN_TEST(test_display_test_shows_touch_position);
     RUN_TEST(test_screen_savers_fill_the_screen_until_touched);
@@ -508,9 +520,10 @@ int main() {
     begin();
     UNITY_BEGIN();
     runAll();
-    RUN_TEST(test_rotate_button_turns_the_screen_and_keeps_the_app_open);
     // Di nuovo tutto, in orizzontale.
-    tap(screenWidth() - 20, 20);
+    tapLabel("Impostazioni");
+    chooseRotation("Orizzontale");
+    tapBack();
     runAll();
     return UNITY_END();
 }

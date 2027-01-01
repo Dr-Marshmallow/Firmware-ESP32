@@ -150,8 +150,8 @@ void TetrisApp::onStart(lv_obj_t* parent) {
     lv_obj_set_clickable(message_, true);
     lv_obj_add_event_cb(message_, onMessageClicked, LV_EVENT_CLICKED, this);
     lv_obj_align_to(message_, board_.canvas, LV_ALIGN_CENTER, 0, 0);
-    setPaused(paused_);
-    redraw();  // Se la partita è finita, cambia anche il messaggio.
+    setPaused(false);
+    redraw();
 }
 
 void TetrisApp::onTick(uint32_t nowMs) {
@@ -171,10 +171,6 @@ void TetrisApp::onTick(uint32_t nowMs) {
 
 void TetrisApp::onStop() {
     saveBest();
-    // La vista può essere ricreata dopo una rotazione: si riprende quando si è pronti.
-    paused_ = !game_.over();
-    held_ = Nothing;
-    message_ = nullptr;
 }
 
 void TetrisApp::addButton(lv_obj_t* parent, Command command, const char* symbol,

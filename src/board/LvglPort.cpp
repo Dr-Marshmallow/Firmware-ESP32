@@ -53,6 +53,8 @@ void lvglPortRotate(Display& display, uint8_t quarterTurns) {
     display.setRotation(quarterTurns);
     // Il pannello ruota da solo: a LVGL servono solo le nuove dimensioni.
     lv_display_set_resolution(lv_display_get_default(), display.width(), display.height());
+    // Capovolgendo lo schermo le dimensioni non cambiano, ma va ridisegnato.
+    lv_obj_invalidate(lv_screen_active());
 }
 
 bool lvglPortBegin(Display& display) {

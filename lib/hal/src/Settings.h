@@ -28,8 +28,8 @@ public:
     /// Quarti di giro dello schermo, da 0 a 3.
     uint8_t rotation() const { return rotation_; }
 
-    /// Ruota lo schermo di un quarto di giro e salva la scelta.
-    void rotate();
+    /// Ruota lo schermo di `quarterTurns` quarti di giro e salva la scelta.
+    void setRotation(uint8_t quarterTurns);
 
     /// Toglie la correzione del tocco, per calibrarlo sui punti originali.
     void suspendTouchCorrection() { hal_.setTouchCorrection({}); }

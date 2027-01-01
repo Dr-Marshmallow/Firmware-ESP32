@@ -57,22 +57,22 @@ lv_obj_t* createHeaderButton(lv_obj_t* header, const char* symbol) {
 }  // namespace
 
 void Shell::begin(const AppDescriptor* apps, size_t count, LaunchHandler onLaunch,
-                  BackHandler onBack, RotateHandler onRotate) {
+                  BackHandler onBack, ResizeHandler onResize) {
     onLaunch_ = std::move(onLaunch);
     onBack_ = std::move(onBack);
-    onRotate_ = std::move(onRotate);
+    onResize_ = std::move(onResize);
 
     lv_display_t* display = lv_display_get_default();
     lv_theme_t* theme =
         lv_theme_default_init(display, lv_palette_main(LV_PALETTE_BLUE),
                               lv_palette_main(LV_PALETTE_TEAL), true, &ui_font_14);
     lv_display_set_theme(display, theme);
+    lv_display_add_event_cb(display, onResolutionChanged, LV_EVENT_RESOLUTION_CHANGED, this);
 
     home_ = createScreen();
     lv_obj_t* header = createHeader(home_);
     lv_obj_t* title = createTitle(header, "Applicazioni");
     lv_obj_align(title, LV_ALIGN_LEFT_MID, kPadding, 0);
-    addRotateButton(header);
 
     grid_ = createPlainContainer(home_);
     lv_obj_set_flex_grow(grid_, 1);
@@ -82,12 +82,6 @@ void Shell::begin(const AppDescriptor* apps, size_t count, LaunchHandler onLaunc
     for (size_t i = 0; i < count; ++i) addTile(apps[i], i);
     fitTiles();
     lv_screen_load(home_);
-}
-
-void Shell::addRotateButton(lv_obj_t* header) {
-    lv_obj_t* button = createHeaderButton(header, LV_SYMBOL_LOOP);
-    lv_obj_align(button, LV_ALIGN_RIGHT_MID, -2, 0);
-    lv_obj_add_event_cb(button, onRotateClicked, LV_EVENT_CLICKED, this);
 }
 
 void Shell::fitTiles() {
@@ -128,7 +122,6 @@ lv_obj_t* Shell::openAppView(const AppDescriptor& app) {
     lv_obj_t* back = createHeaderButton(header, LV_SYMBOL_LEFT);
     lv_obj_align(back, LV_ALIGN_LEFT_MID, 2, 0);
     lv_obj_add_event_cb(back, onBackClicked, LV_EVENT_CLICKED, this);
-    addRotateButton(header);
 
     lv_obj_t* title = createTitle(header, app.name);
     lv_obj_align(title, LV_ALIGN_LEFT_MID, 56, 0);
@@ -157,8 +150,8 @@ void Shell::onBackClicked(lv_event_t* event) {
     static_cast<Shell*>(lv_event_get_user_data(event))->onBack_();
 }
 
-void Shell::onRotateClicked(lv_event_t* event) {
+void Shell::onResolutionChanged(lv_event_t* event) {
     auto* self = static_cast<Shell*>(lv_event_get_user_data(event));
-    self->onRotate_();
     self->fitTiles();
+    self->onResize_();
 }

@@ -14,7 +14,6 @@ public:
     void onTick(uint32_t nowMs) override;
     void onStop() override;
     bool onBack() override;
-    bool survivesRestart() const override { return true; }
 
 private:
     void showList();

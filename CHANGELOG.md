@@ -3,6 +3,13 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/) e le versioni
 il [versionamento semantico](https://semver.org/lang/it/).
 
+## [Non pubblicato]
+
+### Modificato
+
+- L'orientamento dello schermo si sceglie nelle **Impostazioni**, direttamente tra le quattro
+  posizioni. Il pulsante in alto a destra non c'è più.
+
 ## [0.1.0] - 2027-01-01
 
 Prima versione provata sulla scheda.

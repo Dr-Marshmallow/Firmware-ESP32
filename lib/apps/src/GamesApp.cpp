@@ -8,11 +8,7 @@
 
 void GamesApp::onStart(lv_obj_t* parent) {
     parent_ = parent;
-    if (game_) {
-        game_->onStart(parent_);
-    } else {
-        showList();
-    }
+    showList();
 }
 
 void GamesApp::onTick(uint32_t nowMs) {

@@ -31,10 +31,6 @@ public:
     /// Chiamato dal tasto Indietro. Restituisce true se l'app è tornata a una propria
     /// schermata precedente, false per chiudersi.
     virtual bool onBack() { return false; }
-
-    /// Se è true, dopo una rotazione dello schermo lo stesso oggetto riceve onStop() e poi
-    /// di nuovo onStart(), invece di essere ricreato: così conserva il proprio stato.
-    virtual bool survivesRestart() const { return false; }
 };
 
 /// Voce del registro delle applicazioni.

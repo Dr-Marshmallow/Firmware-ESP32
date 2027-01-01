@@ -1,9 +1,39 @@
 #include "SettingsApp.h"
 
+#include "UiLayout.h"
+
 namespace {
 constexpr int32_t kTargetSize = 41;
 /// Senza tocchi per questo tempo la calibrazione si annulla.
 constexpr uint32_t kGiveUpMs = 20000;
+
+/// Nell'ordine delle rotazioni, a quarti di giro.
+constexpr const char* kRotationNames[] = {"Verticale", "Orizzontale", "Vert. capovolto",
+                                          "Orizz. capovolto"};
+
+/// Gruppo di impostazioni: in orizzontale due gruppi stanno fianco a fianco.
+lv_obj_t* createGroup(lv_obj_t* parent) {
+    lv_obj_t* group = lv_obj_create(parent);
+    lv_obj_remove_style_all(group);
+    lv_obj_set_size(group, ui::isLandscape() ? 145 : lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(group, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_gap(group, 8, 0);
+    return group;
+}
+
+lv_obj_t* createButton(lv_obj_t* parent, const char* text, int32_t width, int32_t height) {
+    lv_obj_t* button = lv_button_create(parent);
+    lv_obj_set_size(button, width, height);
+    lv_obj_set_style_pad_all(button, 2, 0);
+    lv_obj_set_style_bg_color(button, lv_palette_darken(LV_PALETTE_BLUE_GREY, 3), 0);
+    lv_obj_set_style_bg_color(button, lv_palette_main(LV_PALETTE_BLUE), LV_STATE_CHECKED);
+    lv_obj_t* label = lv_label_create(button);
+    lv_label_set_text(label, text);
+    lv_obj_set_width(label, lv_pct(100));
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_center(label);
+    return button;
+}
 
 /// Mirino: due linee e un punto al centro.
 lv_obj_t* createTarget(lv_obj_t* parent) {
@@ -28,30 +58,44 @@ lv_obj_t* createTarget(lv_obj_t* parent) {
 }  // namespace
 
 void SettingsApp::onStart(lv_obj_t* parent) {
-    label_ = lv_label_create(parent);
-    lv_obj_align(label_, LV_ALIGN_TOP_LEFT, 0, 10);
-    showBrightness();
+    const bool landscape = ui::isLandscape();
+    lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_gap(parent, 10, 0);
+    lv_obj_set_scroll_dir(parent, LV_DIR_VER);
 
-    lv_obj_t* slider = lv_slider_create(parent);
+    lv_obj_t* brightness = createGroup(parent);
+    label_ = lv_label_create(brightness);
+    lv_obj_set_width(label_, lv_pct(100));
+    showBrightness();
+    lv_obj_t* slider = lv_slider_create(brightness);
     lv_slider_set_range(slider, Settings::kMinBrightness, Settings::kMaxBrightness);
     lv_slider_set_value(slider, settings_.brightness(), LV_ANIM_OFF);
-    lv_obj_set_width(slider, lv_pct(86));
-    lv_obj_align(slider, LV_ALIGN_TOP_MID, 0, 45);
+    lv_obj_set_size(slider, lv_pct(100), 30);
+    lv_obj_set_style_radius(slider, 8, LV_PART_MAIN);
+    lv_obj_set_style_radius(slider, 8, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_opa(slider, LV_OPA_TRANSP, LV_PART_KNOB);
     lv_obj_add_event_cb(slider, onSliderChanged, LV_EVENT_VALUE_CHANGED, this);
 
-    lv_obj_t* calibrate = lv_button_create(parent);
-    lv_obj_set_size(calibrate, lv_pct(100), 48);
-    lv_obj_align(calibrate, LV_ALIGN_TOP_MID, 0, 80);
-    lv_obj_set_style_bg_color(calibrate, lv_palette_darken(LV_PALETTE_BLUE_GREY, 3), 0);
-    lv_obj_add_event_cb(calibrate, onCalibrateClicked, LV_EVENT_CLICKED, this);
-    lv_obj_t* text = lv_label_create(calibrate);
-    lv_label_set_text(text, "Calibra il tocco");
-    lv_obj_center(text);
+    // In orizzontale la calibrazione sta sotto la luminosità, in verticale in fondo.
+    lv_obj_t* rotation = createGroup(parent);
+    lv_obj_t* touch = landscape ? brightness : createGroup(parent);
 
-    result_ = lv_label_create(parent);
+    lv_obj_t* title = lv_label_create(rotation);
+    lv_obj_set_width(title, lv_pct(100));
+    lv_label_set_text(title, "Orientamento");
+    for (size_t i = 0; i < rotations_.size(); ++i) {
+        rotations_[i] = createButton(rotation, kRotationNames[i], landscape ? 145 : 106,
+                                     landscape ? 30 : 40);
+        lv_obj_set_user_data(rotations_[i], reinterpret_cast<void*>(i));
+        lv_obj_add_event_cb(rotations_[i], onRotationClicked, LV_EVENT_CLICKED, this);
+    }
+    showRotation();
+
+    lv_obj_t* calibrate = createButton(touch, "Calibra il tocco", lv_pct(100), 40);
+    lv_obj_add_event_cb(calibrate, onCalibrateClicked, LV_EVENT_CLICKED, this);
+    result_ = lv_label_create(touch);
     lv_obj_set_width(result_, lv_pct(100));
-    lv_obj_align(result_, LV_ALIGN_TOP_LEFT, 0, 136);
-    lv_label_set_text(result_, "Basta una volta per tutte le rotazioni. Se in una il tocco non è preciso, ripetila lì.");
+    lv_label_set_text(result_, "");
 }
 
 void SettingsApp::onTick(uint32_t) {
@@ -69,6 +113,12 @@ void SettingsApp::onStop() {
 
 void SettingsApp::showBrightness() {
     lv_label_set_text_fmt(label_, "Luminosità: %d%%", settings_.brightness());
+}
+
+void SettingsApp::showRotation() {
+    for (size_t i = 0; i < rotations_.size(); ++i) {
+        lv_obj_set_state(rotations_[i], LV_STATE_CHECKED, i == settings_.rotation());
+    }
 }
 
 // --- Calibrazione ------------------------------------------------------------------------
@@ -112,6 +162,7 @@ void SettingsApp::endCalibration(const char* message) {
     lv_obj_delete_async(overlay_);  // Può essere l'oggetto che ha generato l'evento.
     overlay_ = nullptr;
     lv_label_set_text(result_, message);
+    lv_obj_scroll_to_view_recursive(result_, LV_ANIM_OFF);
 }
 
 // --- Eventi ------------------------------------------------------------------------------
@@ -120,6 +171,14 @@ void SettingsApp::onSliderChanged(lv_event_t* event) {
     auto* self = static_cast<SettingsApp*>(lv_event_get_user_data(event));
     self->settings_.previewBrightness(lv_slider_get_value(lv_event_get_target_obj(event)));
     self->showBrightness();
+}
+
+void SettingsApp::onRotationClicked(lv_event_t* event) {
+    auto* self = static_cast<SettingsApp*>(lv_event_get_user_data(event));
+    const auto turns = reinterpret_cast<uintptr_t>(
+        lv_obj_get_user_data(lv_event_get_current_target_obj(event)));
+    self->settings_.setRotation(static_cast<uint8_t>(turns));
+    self->showRotation();
 }
 
 void SettingsApp::onCalibrateClicked(lv_event_t* event) {
@@ -139,11 +198,6 @@ void SettingsApp::onTouched(lv_event_t* event) {
     } else {
         const TouchCorrection correction = self->calibration_->result();
         self->settings_.saveTouchCorrection(correction);
-        self->endCalibration("");
-        lv_label_set_text_fmt(self->result_,
-                              "Calibrazione salvata.\n"
-                              "Orizzontale: %d / %d   Verticale: %d / %d",
-                              correction.left, correction.right, correction.top,
-                              correction.bottom);
+        self->endCalibration("Calibrazione salvata.");
     }
 }

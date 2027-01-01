@@ -14,8 +14,6 @@ schermata principale.
 
 ## Differenze da un'app normale
 
-- Quando si ruota lo schermo **l'oggetto resta lo stesso** e riceve `onStop()`, poi di nuovo
-  `onStart()`. Tieni la partita nei membri della classe e ricrea solo l'interfaccia.
 - `parent` occupa tutto lo spazio sotto la barra del titolo: 240×280 in verticale e 320×200 in
   orizzontale. Ha un margine: toglilo con `lv_obj_set_style_pad_all(parent, 0, 0)`.
 - Il tasto Indietro chiude il gioco e torna all'elenco.

@@ -22,8 +22,9 @@ void Settings::begin() {
     restoreTouchCorrection();
 }
 
-void Settings::rotate() {
-    rotation_ = (rotation_ + 1) & 3;
+void Settings::setRotation(uint8_t quarterTurns) {
+    if (quarterTurns == rotation_) return;
+    rotation_ = quarterTurns & 3;
     hal_.setRotation(rotation_);
     restoreTouchCorrection();
     hal_.saveInt(kRotationKey, rotation_);

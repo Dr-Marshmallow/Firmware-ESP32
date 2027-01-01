@@ -2,12 +2,13 @@
 
 #include <lvgl.h>
 
+#include <array>
 #include <optional>
 
 #include "App.h"
 #include "AppContext.h"
 
-/// Impostazioni della scheda: luminosità dello schermo e calibrazione del tocco.
+/// Impostazioni della scheda: luminosità e orientamento dello schermo, calibrazione del tocco.
 class SettingsApp : public App {
 public:
     explicit SettingsApp(AppContext& context) : settings_(context.settings) {}
@@ -18,16 +19,19 @@ public:
 
 private:
     void showBrightness();
+    void showRotation();
     void startCalibration();
     void endCalibration(const char* message);
     void showTarget(const char* message);
 
     static void onSliderChanged(lv_event_t* event);
+    static void onRotationClicked(lv_event_t* event);
     static void onCalibrateClicked(lv_event_t* event);
     static void onTouched(lv_event_t* event);
 
     Settings& settings_;
     lv_obj_t* label_ = nullptr;
+    std::array<lv_obj_t*, 4> rotations_{};
     lv_obj_t* result_ = nullptr;
 
     std::optional<TouchCalibration> calibration_;

@@ -39,7 +39,6 @@ private:
 | `onTick(nowMs)` | Di continuo, mentre è aperta | Aggiorna i dati |
 | `onStop()` | Prima della chiusura | Salva i dati, ferma ciò che hai avviato |
 | `onBack()` | Al tasto Indietro | Facoltativo: torna a una schermata precedente dell'app |
-| `survivesRestart()` | Alla rotazione | Facoltativo: conserva l'oggetto invece di ricrearlo |
 
 ## 2. Registrala
 

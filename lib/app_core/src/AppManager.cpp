@@ -39,14 +39,8 @@ void AppManager::update(uint32_t nowMs) {
         stop();
     } else if (request == Request::Restart && app_) {
         const AppDescriptor& same = *current_;
-        if (app_->survivesRestart()) {
-            app_->onStop();
-            host_.closeAppView();
-            app_->onStart(host_.openAppView(same));
-        } else {
-            stop();
-            start(same);
-        }
+        stop();
+        start(same);
     } else if (request == Request::Open && requested_ != current_) {
         const AppDescriptor& next = *requested_;
         stop();

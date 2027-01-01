@@ -11,20 +11,21 @@ richiede solo una classe e una riga nel registro.
 | **PC Deck** | Uso di CPU, GPU e RAM, temperature, volume, luminosità e riproduzione multimediale, avvio di applicazioni, limiti di Claude |
 | **Screen saver** | Acquario tropicale, caminetto e Game of Life a tutto schermo |
 | **Giochi** | Tetris, Prato fiorito e Blackjack |
-| **Impostazioni** | Luminosità del display della scheda, calibrazione del tocco |
+| **Impostazioni** | Luminosità e orientamento del display della scheda, calibrazione del tocco |
 | **Sistema** | Versione del firmware, memoria, batteria |
 | **Test schermo** | Verifica di colori e tocco |
 
-Il pulsante in alto a destra ruota l'interfaccia di un quarto di giro, in ogni schermata, e la
-scelta resta memorizzata. La rotazione è manuale perché la scheda non ha un sensore di
-orientamento.
+### Girare lo schermo
+
+In **Impostazioni > Orientamento** scegli tra verticale, orizzontale e le due versioni capovolte.
+La scelta resta memorizzata. È manuale perché la scheda non ha un sensore di orientamento.
 
 ### Calibrare il tocco
 
 Se devi premere più in alto o di lato rispetto a un elemento, apri **Impostazioni > Calibra il
-tocco** e tocca i quattro mirini come fai di solito. Basta una volta per tutte le rotazioni; se in
-una il tocco resta impreciso, ripeti la calibrazione con lo schermo girato in quel modo. Senza
-tocchi per 20 secondi si annulla.
+tocco** e tocca i quattro mirini come fai di solito. Basta una volta per tutti gli orientamenti;
+se in uno il tocco resta impreciso, ripeti la calibrazione con quell'orientamento. Senza tocchi
+per 20 secondi si annulla.
 
 ## Collegare un PC
 
@@ -62,7 +63,7 @@ Le immagini sono disegnate dal codice del firmware durante i test sul PC, con da
 
 | Impostazioni | Sistema | Test schermo |
 |:---:|:---:|:---:|
-| <img src="docs/images/impostazioni.png" width="180" alt="Cursore della luminosità e pulsante per calibrare il tocco"> | <img src="docs/images/sistema.png" width="180" alt="Versione, memoria e batteria"> | <img src="docs/images/test-schermo.png" width="180" alt="Colori e angoli da toccare"> |
+| <img src="docs/images/impostazioni.png" width="180" alt="Luminosità, quattro orientamenti e calibrazione del tocco"> | <img src="docs/images/sistema.png" width="180" alt="Versione, memoria e batteria"> | <img src="docs/images/test-schermo.png" width="180" alt="Colori e angoli da toccare"> |
 
 In orizzontale le schermate si adattano alla larghezza:
 
@@ -72,11 +73,11 @@ In orizzontale le schermate si adattano alla larghezza:
 
 ## Giochi
 
-Il tasto Indietro torna all'elenco dei giochi. Ruotando lo schermo la partita continua.
+Il tasto Indietro torna all'elenco dei giochi e chiude la partita.
 
 | Gioco | Comandi |
 |---|---|
-| **Tetris** | Pulsanti per spostare, abbassare, ruotare e far cadere il pezzo. Spostamento e discesa si ripetono tenendo premuto. Tetris va in pausa quando ruoti lo schermo. |
+| **Tetris** | Pulsanti per spostare, abbassare, ruotare e far cadere il pezzo. Spostamento e discesa si ripetono tenendo premuto. |
 | **Prato fiorito** | Un tocco scopre una casella, un tocco lungo mette una bandierina. Con **Bandierina** attivo basta un tocco breve. Toccando un numero con tutte le sue bandierine si scoprono le caselle vicine. |
 | **Blackjack** | Scegli la puntata e premi **Gioca**. I gettoni sono finti, si parte da 100. Il banco si ferma a 17 e il blackjack paga 3 a 2; non si dividono le coppie. |
 
