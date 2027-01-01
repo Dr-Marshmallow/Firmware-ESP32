@@ -80,7 +80,7 @@ class ConfigFile:
         if not path.exists() or _is_old_example(path):
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(example, path)
-        self._mtime = None
+        self._version = None  # Data e dimensione: due salvataggi ravvicinati hanno la stessa data.
         self.config = Config()
 
     def reload_if_changed(self) -> bool:
@@ -90,12 +90,13 @@ class ConfigFile:
         la configurazione precedente.
         """
         try:
-            mtime = self._path.stat().st_mtime_ns
-            if mtime == self._mtime:
+            stat = self._path.stat()
+            version = (stat.st_mtime_ns, stat.st_size)
+            if version == self._version:
                 return False
             text = self._path.read_text(encoding="utf-8-sig")
         except OSError:
             return False  # Alcuni editor sostituiscono il file: si riprova al giro dopo.
-        self._mtime = mtime
+        self._version = version
         self.config = parse(text)
         return True
