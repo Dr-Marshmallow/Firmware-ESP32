@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 
@@ -53,6 +54,20 @@ public:
     virtual int touches(TouchPoint (&points)[2]) = 0;
 
     virtual SystemStatus systemStatus() = 0;
+
+    static constexpr uint32_t kMicrophoneRate = 48000;  ///< Campioni al secondo.
+    /// Decibel di un suono che porta i campioni del microfono al massimo. Il microfono
+    /// LMA2718B381 a 94 dB produce -38 dBV; l'ES8311 lo amplifica di 12 dB e arriva al massimo
+    /// con 1 V efficace, cioè 0 dBV.
+    static constexpr float kMicrophoneFullScale = 94 + 38 - 12;
+
+    /// Accende il microfono. Restituisce false se non risponde.
+    virtual bool startMicrophone() = 0;
+    virtual void stopMicrophone() = 0;
+
+    /// Copia i campioni a 32 bit già arrivati, senza aspettarne altri. Va chiamata di continuo:
+    /// la scheda ne conserva meno di due decimi di secondo.
+    virtual size_t readMicrophone(int32_t* samples, size_t count) = 0;
 
     /// Legge un valore dalla memoria permanente, o `fallback` se non esiste.
     virtual int32_t loadInt(const char* key, int32_t fallback) = 0;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+#include <deque>
 #include <map>
 #include <string>
 
@@ -39,6 +41,21 @@ public:
     const char* openSdCard() override { return sdCard; }
     void closeSdCard() override {}
 
+    bool startMicrophone() override {
+        microphoneOn = microphoneWorks;
+        return microphoneWorks;
+    }
+    void stopMicrophone() override { microphoneOn = false; }
+    size_t readMicrophone(int32_t* samples, size_t count) override {
+        count = std::min(count, sound.size());
+        std::copy_n(sound.begin(), count, samples);
+        sound.erase(sound.begin(), sound.begin() + static_cast<std::ptrdiff_t>(count));
+        return count;
+    }
+
+    bool microphoneWorks = true;
+    bool microphoneOn = false;
+    std::deque<int32_t> sound;  ///< Campioni che il microfono deve ancora consegnare.
     const char* sdCard = nullptr;  ///< Cartella usata come scheda SD.
     std::map<std::string, int32_t> stored;
     int brightness = -1;

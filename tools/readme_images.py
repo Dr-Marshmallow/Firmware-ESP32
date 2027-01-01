@@ -28,6 +28,7 @@ IMAGES = {
     "sd-card": "sd-card",
     "sd-card-zoom": "sd-card-ingrandita",
     "camera-saved": "fotocamera",
+    "sound-meter": "fonometro",
     "led": "led",
     "settings": "impostazioni",
     "system-info": "sistema",

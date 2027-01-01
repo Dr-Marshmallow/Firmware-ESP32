@@ -5,6 +5,11 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+### Aggiunto
+
+- **Fonometro**: nuova sezione che misura i decibel con il microfono della scheda e mostra il grafico
+  degli ultimi 3 minuti. Senza una taratura i valori sono indicativi.
+
 ## [0.6.0] - 2027-01-02
 
 La fotocamera richiede anche il nuovo programma per Windows: aprendo l'installer si aggiorna quello

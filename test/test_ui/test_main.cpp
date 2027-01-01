@@ -4,6 +4,7 @@
 #include <lvgl.h>
 #include <unity.h>
 
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <cstdlib>
@@ -561,6 +562,41 @@ void test_camera_shoots_and_saves() {
     std::filesystem::remove_all(card);
 }
 
+/// Suono a 1000 Hz, del livello indicato in decibel.
+void playSound(double level, double seconds) {
+    const double amplitude = std::pow(10, (level - Hal::kMicrophoneFullScale) / 20) * 2147483000.0;
+    for (int i = 0; i < static_cast<int>(seconds * Hal::kMicrophoneRate); ++i) {
+        hal.sound.push_back(static_cast<int32_t>(amplitude * std::sin(i * 0.1308996938995747)));
+    }
+    while (!hal.sound.empty()) run(5);
+    run(50);
+}
+
+void test_sound_meter_shows_level_and_history() {
+    hal.microphoneWorks = false;
+    tapLabel("Fonometro");
+    TEST_ASSERT_NOT_NULL(findLabel("non risponde"));
+    tapBack();
+    hal.microphoneWorks = true;
+    tapLabel("Fonometro");
+    TEST_ASSERT_TRUE(hal.microphoneOn);
+    TEST_ASSERT_NOT_NULL(findLabel("Ascolto..."));
+    playSound(40, 0.5);
+    for (int i = 0; i < 150; ++i) {
+        const double wave = 46 + 7 * std::sin(i * 0.11) + 4 * std::sin(i * 0.7);
+        playSound(i > 60 && i < 75 ? wave + 30 : wave, 1);
+    }
+    playSound(62, 1);
+    TEST_ASSERT_NOT_NULL(findLabel("62"));
+    TEST_ASSERT_NOT_NULL(findLabel("Voci normali"));
+    TEST_ASSERT_NOT_NULL(findLabel("Min "));
+    snapshot("sound-meter");
+    playSound(90, 1);
+    TEST_ASSERT_NOT_NULL(findLabel("Molto forte"));
+    tapBack();
+    TEST_ASSERT_FALSE(hal.microphoneOn);
+}
+
 void test_sd_card_browses_and_zooms_photos() {
     hal.sdCard = nullptr;
     tapLabel("SD card");
@@ -786,6 +822,7 @@ void runAll() {
     RUN_TEST(test_system_info_opens_from_settings);
     RUN_TEST(test_led_color_and_intensity);
     RUN_TEST(test_camera_shoots_and_saves);
+    RUN_TEST(test_sound_meter_shows_level_and_history);
     RUN_TEST(test_sd_card_browses_and_zooms_photos);
     RUN_TEST(test_screen_savers_fill_the_screen_until_touched);
     RUN_TEST(test_app_can_close_while_a_screen_saver_runs);

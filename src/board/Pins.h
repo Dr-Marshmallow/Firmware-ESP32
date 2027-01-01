@@ -28,6 +28,14 @@ constexpr int8_t kSdD1 = 41;
 constexpr int8_t kSdD2 = 48;
 constexpr int8_t kSdD3 = 47;
 
+// Codec audio ES8311 (I2S); si configura sul bus I2C del touch.
+constexpr int8_t kI2sMclk = 4;
+constexpr int8_t kI2sBclk = 5;
+constexpr int8_t kI2sWs = 7;
+constexpr int8_t kI2sDin = 6;
+/// Amplificatore dell'altoparlante: alto lo spegne.
+constexpr uint8_t kAmplifierOff = 1;
+
 // LED RGB WS2812, uno solo.
 constexpr uint8_t kRgbLed = 42;
 

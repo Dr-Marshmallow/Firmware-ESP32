@@ -6,6 +6,7 @@
 
 #include "Display.h"
 #include "Hal.h"
+#include "Microphone.h"
 
 /// Implementazione di Hal per la scheda reale.
 class DeviceHal : public Hal {
@@ -26,9 +27,15 @@ public:
     void runInBackground(std::function<void()> job) override;
     const char* openSdCard() override;
     void closeSdCard() override;
+    bool startMicrophone() override { return microphone_.begin(); }
+    void stopMicrophone() override { microphone_.end(); }
+    size_t readMicrophone(int32_t* samples, size_t count) override {
+        return microphone_.read(samples, count);
+    }
 
 private:
     Display& display_;
+    Microphone microphone_;
     Preferences preferences_;
     QueueHandle_t jobs_ = nullptr;  ///< Creata al primo lavoro in sottofondo.
 };

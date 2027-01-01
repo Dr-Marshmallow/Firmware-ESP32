@@ -15,6 +15,7 @@ richiede solo una classe e una riga nel registro.
 | **LED** | Colore e intensità del LED RGB della scheda |
 | **SD card** | Foto della scheda SD, da sfogliare e ingrandire con il tocco |
 | **Fotocamera** | Scatta foto con la webcam del PC e le salva nella scheda SD |
+| **Fonometro** | Decibel misurati dal microfono della scheda e andamento degli ultimi 3 minuti |
 
 ### Girare lo schermo
 
@@ -63,6 +64,17 @@ nella cartella `Fotocamera` della scheda SD, con data e ora come nome. La ritrov
 - La webcam si accende quando apri la sezione e si spegne quando esci, o se la scheda si scollega.
 - Le foto sono JPG fino a 1920×1080, secondo la webcam. Sul PC non ne resta nessuna copia.
 - Se l'anteprima è nera, controlla lo sportellino o il tasto che copre la webcam.
+
+## Misurare il rumore
+
+**Fonometro** usa il microfono della scheda: il PC non serve. Mostra i decibel attuali, aggiornati
+quattro volte al secondo, e il grafico degli ultimi 3 minuti con il minimo e il massimo.
+
+- I valori sono **indicativi**: si basano sulla sensibilità dichiarata dal costruttore del microfono,
+  senza una taratura con un fonometro vero. Non usarli per verifiche di sicurezza o di legge.
+- Sono decibel pesati come l'orecchio umano (curva A). Ogni punto del grafico è la media di un secondo.
+- Sotto i 30 dB si misurerebbe il rumore del microfono stesso: il valore si ferma lì.
+- La misura parte quando apri la sezione e si azzera quando esci. I suoni non vengono registrati.
 
 ## Collegare un PC
 
@@ -113,9 +125,9 @@ Le immagini sono disegnate dal codice del firmware durante i test sul PC, con da
 |:---:|:---:|:---:|
 | <img src="docs/images/tetris.png" width="180" alt="Campo di gioco, punteggio e pulsanti"> | <img src="docs/images/prato-fiorito.png" width="180" alt="Prato con numeri e una bandierina"> | <img src="docs/images/blackjack.png" width="180" alt="Carte del banco e del giocatore"> |
 
-| SD card | SD card: foto ingrandita | Fotocamera |
-|:---:|:---:|:---:|
-| <img src="docs/images/sd-card.png" width="180" alt="Foto intera con posizione e nome"> | <img src="docs/images/sd-card-ingrandita.png" width="180" alt="Dettaglio della stessa foto"> | <img src="docs/images/fotocamera.png" width="180" alt="Anteprima, esito dell'ultimo scatto e pulsante rotondo"> |
+| SD card | SD card: foto ingrandita | Fotocamera | Fonometro |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/sd-card.png" width="180" alt="Foto intera con posizione e nome"> | <img src="docs/images/sd-card-ingrandita.png" width="180" alt="Dettaglio della stessa foto"> | <img src="docs/images/fotocamera.png" width="180" alt="Anteprima, esito dell'ultimo scatto e pulsante rotondo"> | <img src="docs/images/fonometro.png" width="180" alt="Decibel attuali, grafico degli ultimi tre minuti, minimo e massimo"> |
 
 | LED | Impostazioni | Test schermo | Sistema |
 |:---:|:---:|:---:|:---:|
@@ -197,6 +209,7 @@ lib/games/         regole dei giochi, senza grafica
 lib/ui/            schermata principale, cornice comune e font
 lib/screensavers/  screen saver e loro grafica
 lib/photos/        ricerca, lettura, ingrandimento e salvataggio delle foto
+lib/sound/         calcolo dei decibel e storia del fonometro
 lib/hal/           interfaccia verso l'hardware e impostazioni
 lib/pc_link/       collegamento con il PC
 companion/         programma per Windows

@@ -9,6 +9,7 @@
 #include "ScreenSaverApp.h"
 #include "SdCardApp.h"
 #include "SettingsApp.h"
+#include "SoundMeterApp.h"
 
 // Per aggiungere un'applicazione basta una riga qui: vedi docs/nuova-app.md.
 const AppDescriptor kApps[] = {
@@ -19,5 +20,6 @@ const AppDescriptor kApps[] = {
     {"led", "LED", LV_SYMBOL_TINT, makeApp<LedApp>},
     {"sd-card", "SD card", LV_SYMBOL_SD_CARD, makeApp<SdCardApp>},
     {"camera", "Fotocamera", LV_SYMBOL_EYE_OPEN, makeApp<CameraApp>},
+    {"sound-meter", "Fonometro", LV_SYMBOL_VOLUME_MAX, makeApp<SoundMeterApp>},
 };
 const size_t kAppCount = sizeof(kApps) / sizeof(kApps[0]);

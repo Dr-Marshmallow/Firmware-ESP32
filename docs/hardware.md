@@ -13,6 +13,7 @@ Le altre schede "CYD" hanno piedinature diverse, anche a parità di dimensioni.
 | Touch FT6336U (I2C `0x38`) | SDA 16, SCL 15, RST 18, INT 17 |
 | Codec audio ES8311 (I2C, stesso bus del touch) | SDA 16, SCL 15 |
 | Audio I2S | MCK 4, BCK 5, WS 7, DIN 6, DOUT 8 |
+| Microfono LMA2718B381 | collegato all'ES8311 |
 | Amplificatore | 1 (attivo basso) |
 | microSD (SDMMC) | CLK 38, CMD 40, D0 39, D1 41, D2 48, D3 47 |
 | LED RGB WS2812 | 42 |
@@ -20,13 +21,16 @@ Le altre schede "CYD" hanno piedinature diverse, anche a parità di dimensioni.
 | Tasto BOOT | 0 |
 | Connettore di espansione | 2, 3, 14, 21 |
 
-Il firmware usa per ora display, touch, microSD, LED RGB e tensione della batteria. I pin già in uso sono in
-`src/board/Pins.h`.
+Il firmware usa display, touch, microfono, microSD, LED RGB e tensione della batteria, non ancora
+l'altoparlante. I pin già in uso sono in `src/board/Pins.h`.
 
 Note:
 
 - Il pannello IPS richiede l'inversione dei colori.
 - Il touch risponde solo circa 300 ms dopo il reset.
+- L'ES8311 si configura sul bus del touch, quindi solo dal task principale (`src/board/Microphone.cpp`).
+- Il livello del microfono si ricava dalla sua sensibilità, -38 dBV a 94 dB, e dall'amplificazione di
+  12 dB: il massimo corrisponde a circa 120 dB (`Hal::kMicrophoneFullScale`).
 - La scheda non ha un accelerometro né altri sensori di orientamento: la rotazione dello
   schermo è manuale. Se ne può collegare uno I2C al connettore di espansione.
 - Le colonne del pannello sono invertite rispetto al touch. La correzione, valida per tutte e
