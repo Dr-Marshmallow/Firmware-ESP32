@@ -4,8 +4,6 @@ Firmware modulare per la scheda **Freenove FNK0104B**: ESP32-S3 con display IPS 
 touch capacitivo. Dalla schermata principale si aprono le applicazioni, e aggiungerne una
 richiede solo una classe e una riga nel registro.
 
-> **Stato: versione preliminare.** Il firmware è in prova sulla scheda.
-
 ## Applicazioni
 
 | App | Funzione |
@@ -66,7 +64,7 @@ Le immagini sono disegnate dal codice del firmware durante i test sul PC, con da
 |:---:|:---:|:---:|
 | <img src="docs/images/impostazioni.png" width="180" alt="Cursore della luminosità e pulsante per calibrare il tocco"> | <img src="docs/images/sistema.png" width="180" alt="Versione, memoria e batteria"> | <img src="docs/images/test-schermo.png" width="180" alt="Colori e angoli da toccare"> |
 
-In orizzontale le schermate si dispongono su più colonne:
+In orizzontale le schermate si adattano alla larghezza:
 
 | Schermata principale | PC Deck | Acquario | Caminetto |
 |:---:|:---:|:---:|:---:|
