@@ -1,6 +1,7 @@
 #include "SettingsApp.h"
 
 #include "DisplayTestApp.h"
+#include "SystemInfoApp.h"
 #include "UiLayout.h"
 
 namespace {
@@ -12,7 +13,7 @@ constexpr uint32_t kGiveUpMs = 20000;
 constexpr const char* kRotationNames[] = {"Verticale", "Orizzontale", "Vert. capovolto",
                                           "Orizz. capovolto"};
 
-/// Gruppo di impostazioni: in orizzontale due gruppi stanno fianco a fianco.
+/// Gruppo di impostazioni: in orizzontale stanno su due colonne.
 lv_obj_t* createGroup(lv_obj_t* parent) {
     lv_obj_t* group = lv_obj_create(parent);
     lv_obj_remove_style_all(group);
@@ -20,6 +21,12 @@ lv_obj_t* createGroup(lv_obj_t* parent) {
     lv_obj_set_flex_flow(group, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_style_pad_gap(group, 8, 0);
     return group;
+}
+
+void addTitle(lv_obj_t* group, const char* text) {
+    lv_obj_t* title = lv_label_create(group);
+    lv_obj_set_width(title, lv_pct(100));
+    lv_label_set_text(title, text);
 }
 
 lv_obj_t* createButton(lv_obj_t* parent, const char* text, int32_t width, int32_t height) {
@@ -70,7 +77,9 @@ void SettingsApp::showSettings() {
     lv_obj_set_style_pad_gap(parent, 10, 0);
     lv_obj_set_scroll_dir(parent, LV_DIR_VER);
 
-    lv_obj_t* brightness = createGroup(parent);
+    // In orizzontale luminosità e strumenti occupano la colonna sinistra, l'orientamento la destra.
+    lv_obj_t* left = landscape ? createGroup(parent) : parent;
+    lv_obj_t* brightness = createGroup(left);
     label_ = lv_label_create(brightness);
     lv_obj_set_width(label_, lv_pct(100));
     showBrightness();
@@ -83,40 +92,51 @@ void SettingsApp::showSettings() {
     lv_obj_set_style_bg_opa(slider, LV_OPA_TRANSP, LV_PART_KNOB);
     lv_obj_add_event_cb(slider, onSliderChanged, LV_EVENT_VALUE_CHANGED, this);
 
-    // In orizzontale la calibrazione sta sotto la luminosità, in verticale in fondo.
     lv_obj_t* rotation = createGroup(parent);
-    lv_obj_t* touch = landscape ? brightness : createGroup(parent);
-
-    lv_obj_t* title = lv_label_create(rotation);
-    lv_obj_set_width(title, lv_pct(100));
-    lv_label_set_text(title, "Orientamento");
+    addTitle(rotation, "Orientamento");
     for (size_t i = 0; i < rotations_.size(); ++i) {
         rotations_[i] = createButton(rotation, kRotationNames[i], landscape ? 145 : 106,
-                                     landscape ? 30 : 40);
+                                     landscape ? 30 : 38);
         lv_obj_set_user_data(rotations_[i], reinterpret_cast<void*>(i));
         lv_obj_add_event_cb(rotations_[i], onRotationClicked, LV_EVENT_CLICKED, this);
     }
     showRotation();
 
-    const int32_t width = landscape ? 145 : 106;
-    lv_obj_t* calibrate = createButton(touch, "Calibra il tocco", width, 40);
+    // Una linea e un titolo li distinguono dai pulsanti dell'orientamento.
+    lv_obj_t* tools = createGroup(left);
+    lv_obj_set_style_border_side(tools, LV_BORDER_SIDE_TOP, 0);
+    lv_obj_set_style_border_width(tools, 1, 0);
+    lv_obj_set_style_border_color(tools, lv_palette_main(LV_PALETTE_GREY), 0);
+    lv_obj_set_style_border_opa(tools, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_top(tools, 6, 0);
+    addTitle(tools, "Strumenti");
+    constexpr int32_t kNarrow = 68;
+    const int32_t height = landscape ? 36 : 40;
+    lv_obj_t* calibrate =
+        createButton(tools, "Calibra il tocco", landscape ? 145 : kNarrow, height);
     lv_obj_add_event_cb(calibrate, onCalibrateClicked, LV_EVENT_CLICKED, this);
-    lv_obj_t* test = createButton(touch, "Test schermo", width, 40);
-    lv_obj_add_event_cb(test, onTestClicked, LV_EVENT_CLICKED, this);
-    result_ = lv_label_create(touch);
+    const auto addPage = [&](const char* name, AppFactory factory) {
+        lv_obj_t* button = createButton(tools, name, kNarrow, height);
+        lv_obj_set_user_data(button, reinterpret_cast<void*>(factory));
+        lv_obj_add_event_cb(button, onPageClicked, LV_EVENT_CLICKED, this);
+    };
+    addPage("Test schermo", makeApp<DisplayTestApp>);
+    addPage("Sistema", makeApp<SystemInfoApp>);
+    result_ = lv_label_create(tools);
     lv_obj_set_width(result_, lv_pct(100));
-    lv_label_set_text(result_, "");
+    lv_obj_set_hidden(result_, true);
 }
 
-void SettingsApp::onTick(uint32_t) {
-    if (openTest_) {
+void SettingsApp::onTick(uint32_t nowMs) {
+    if (nextPage_) {
         // Le impostazioni non si possono eliminare mentre LVGL ne gestisce ancora il tocco.
-        openTest_ = false;
         lv_obj_clean(parent_);
         lv_obj_set_layout(parent_, LV_LAYOUT_NONE);
-        test_ = std::make_unique<DisplayTestApp>(context_);
-        test_->onStart(parent_);
+        page_ = nextPage_(context_);
+        nextPage_ = nullptr;
+        page_->onStart(parent_);
     }
+    if (page_) page_->onTick(nowMs);
     if (calibration_ && lv_tick_get() - lastTouchMs_ >= kGiveUpMs) {
         settings_.restoreTouchCorrection();
         endCalibration("Calibrazione annullata.");
@@ -124,15 +144,17 @@ void SettingsApp::onTick(uint32_t) {
 }
 
 void SettingsApp::onStop() {
+    if (page_) page_->onStop();
     if (calibration_) settings_.restoreTouchCorrection();
     // Si salva una volta sola all'uscita, non a ogni movimento del cursore.
     settings_.saveBrightness();
 }
 
 bool SettingsApp::onBack() {
-    if (!test_) return false;
+    if (!page_) return false;
+    page_->onStop();
     lv_obj_clean(parent_);
-    test_.reset();
+    page_.reset();
     showSettings();
     return true;
 }
@@ -188,6 +210,7 @@ void SettingsApp::endCalibration(const char* message) {
     lv_obj_delete_async(overlay_);  // Può essere l'oggetto che ha generato l'evento.
     overlay_ = nullptr;
     lv_label_set_text(result_, message);
+    lv_obj_set_hidden(result_, false);
     lv_obj_scroll_to_view_recursive(result_, LV_ANIM_OFF);
 }
 
@@ -211,8 +234,10 @@ void SettingsApp::onCalibrateClicked(lv_event_t* event) {
     static_cast<SettingsApp*>(lv_event_get_user_data(event))->startCalibration();
 }
 
-void SettingsApp::onTestClicked(lv_event_t* event) {
-    static_cast<SettingsApp*>(lv_event_get_user_data(event))->openTest_ = true;
+void SettingsApp::onPageClicked(lv_event_t* event) {
+    static_cast<SettingsApp*>(lv_event_get_user_data(event))->nextPage_ =
+        reinterpret_cast<AppFactory>(
+            lv_obj_get_user_data(lv_event_get_current_target_obj(event)));
 }
 
 void SettingsApp::onTouched(lv_event_t* event) {

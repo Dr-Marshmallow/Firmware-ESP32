@@ -57,6 +57,51 @@ void test_rotation_is_restored_saved_and_wraps() {
     TEST_ASSERT_EQUAL(0, settings.rotation());
 }
 
+void expectLed(const LedLight& light, int red, int green, int blue) {
+    const Rgb power = light.output();
+    TEST_ASSERT_EQUAL(red, power.red);
+    TEST_ASSERT_EQUAL(green, power.green);
+    TEST_ASSERT_EQUAL(blue, power.blue);
+}
+
+void test_led_output_follows_color_and_intensity() {
+    LedLight light{true, 0, 100, 100};
+    expectLed(light, 255, 0, 0);
+    light.hue = 60;
+    expectLed(light, 255, 255, 0);
+    light.hue = 120;
+    expectLed(light, 0, 255, 0);
+    light.hue = 240;
+    expectLed(light, 0, 0, 255);
+    light.hue = 300;
+    expectLed(light, 255, 0, 255);
+    light.saturation = 0;
+    expectLed(light, 255, 255, 255);
+    light.intensity = LedLight::kMinIntensity;
+    expectLed(light, 1, 1, 1);
+    light.on = false;
+    expectLed(light, 0, 0, 0);
+}
+
+void test_led_is_restored_and_saved_once() {
+    FakeHal hal;
+    Settings settings(hal);
+    settings.begin();
+    TEST_ASSERT_EQUAL(0, hal.led.red);  // Spento, anche se prima del riavvio era acceso.
+    settings.previewLed({true, 359, 42, 77});
+    TEST_ASSERT_EQUAL(0, hal.saves);
+    settings.saveLed();
+    settings.saveLed();
+    TEST_ASSERT_EQUAL(1, hal.saves);
+    Settings again(hal);
+    again.begin();
+    TEST_ASSERT_TRUE(again.led().on);
+    TEST_ASSERT_EQUAL(359, again.led().hue);
+    TEST_ASSERT_EQUAL(42, again.led().saturation);
+    TEST_ASSERT_EQUAL(77, again.led().intensity);
+    TEST_ASSERT_GREATER_THAN(0, hal.led.red);
+}
+
 void test_touch_correction_is_kept_for_each_rotation() {
     FakeHal hal;
     Settings settings(hal);
@@ -93,6 +138,8 @@ int main() {
     RUN_TEST(test_never_makes_the_screen_unreadable);
     RUN_TEST(test_saves_only_when_changed);
     RUN_TEST(test_rotation_is_restored_saved_and_wraps);
+    RUN_TEST(test_led_output_follows_color_and_intensity);
+    RUN_TEST(test_led_is_restored_and_saved_once);
     RUN_TEST(test_touch_correction_is_kept_for_each_rotation);
     RUN_TEST(test_touch_correction_changes_gradually_and_stays_on_screen);
     return UNITY_END();

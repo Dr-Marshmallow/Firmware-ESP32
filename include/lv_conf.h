@@ -11,6 +11,9 @@
 #define LV_USE_STDLIB_STRING LV_STDLIB_CLIB
 #define LV_USE_STDLIB_SPRINTF LV_STDLIB_CLIB
 
+/* Arcobaleno della barra dei colori nell'app LED. */
+#define LV_GRADIENT_MAX_STOPS 7
+
 #define LV_USE_LOG 1
 #define LV_LOG_LEVEL LV_LOG_LEVEL_WARN
 

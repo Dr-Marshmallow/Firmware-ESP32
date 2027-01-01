@@ -309,7 +309,7 @@ void test_main_pages_fit_without_scrolling() {
     lv_obj_t* grid = lv_obj_get_parent(lv_obj_get_parent(findLabel("PC Deck")));
     TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(grid));
     tapLabel("Impostazioni");
-    lv_obj_t* page = lv_obj_get_parent(lv_obj_get_parent(findLabel("Luminosità")));
+    lv_obj_t* page = lv_obj_get_parent(lv_obj_get_parent(findLabel("Orientamento")));
     TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(page));
     tapBack();
     tapLabel("PC Deck");
@@ -380,6 +380,53 @@ void test_display_test_shows_touch_position() {
     TEST_ASSERT_NULL(findLabel("Tocca gli angoli"));
     tapLabel("Test schermo");
     TEST_ASSERT_NOT_NULL(findLabel("Tocca gli angoli"));
+}
+
+void test_system_info_opens_from_settings() {
+    tapLabel("Impostazioni");
+    tapLabel("Sistema");
+    TEST_ASSERT_NOT_NULL(findLabel("Firmware: v0.1.0"));
+    run(1500);
+    snapshot("system-info");
+    tapBack();
+    TEST_ASSERT_NOT_NULL(findLabel("Orientamento"));
+}
+
+/// Tocca la barra con questo nome a `percent` della sua larghezza.
+void tapLedSlider(const char* name, int percent) {
+    lv_area_t area;
+    lv_obj_get_coords(lv_obj_get_sibling(findLabel(name), 1), &area);
+    tap(area.x1 + (area.x2 - area.x1) * percent / 100, (area.y1 + area.y2) / 2);
+}
+
+void test_led_color_and_intensity() {
+    settings.previewLed({});
+    settings.saveLed();
+    tapLabel("LED");
+    lv_obj_t* page = lv_obj_get_parent(lv_obj_get_parent(findLabel("Colore")));
+    TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(page));
+    TEST_ASSERT_EQUAL(0, hal.led.red);
+    tapLabel("Accendi");
+    TEST_ASSERT_GREATER_THAN(0, hal.led.red);
+    tapLabel("Spegni");
+    TEST_ASSERT_EQUAL(0, hal.led.red);
+
+    const int saves = hal.saves;
+    tapLedSlider("Intensità", 100);  // Regolando si accende.
+    TEST_ASSERT_NOT_NULL(findLabel("Spegni"));
+    TEST_ASSERT_NOT_NULL(findLabel("Intensità: 100%"));
+    TEST_ASSERT_EQUAL(255, hal.led.red);
+    tapLedSlider("Colore", 64);
+    TEST_ASSERT_EQUAL(255, hal.led.blue);
+    TEST_ASSERT_LESS_THAN(40, hal.led.red);
+    snapshot("led");
+    tapLedSlider("Saturazione", 0);
+    TEST_ASSERT_EQUAL(255, hal.led.red);
+    TEST_ASSERT_EQUAL(255, hal.led.green);
+    TEST_ASSERT_EQUAL(saves, hal.saves);
+    tapBack();
+    TEST_ASSERT_EQUAL(saves + 1, hal.saves);
+    TEST_ASSERT_EQUAL(255, hal.led.green);  // Resta acceso ad app chiusa.
 }
 
 void drag(int fromX, int toX, int y) {
@@ -612,6 +659,8 @@ void runAll() {
     RUN_TEST(test_every_orientation_can_be_chosen_directly);
     RUN_TEST(test_calibration_fixes_a_shifted_touch);
     RUN_TEST(test_display_test_shows_touch_position);
+    RUN_TEST(test_system_info_opens_from_settings);
+    RUN_TEST(test_led_color_and_intensity);
     RUN_TEST(test_sd_card_browses_and_zooms_photos);
     RUN_TEST(test_screen_savers_fill_the_screen_until_touched);
     RUN_TEST(test_app_can_close_while_a_screen_saver_runs);

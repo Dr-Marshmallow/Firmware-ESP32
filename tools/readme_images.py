@@ -27,6 +27,7 @@ IMAGES = {
     "blackjack": "blackjack",
     "sd-card": "sd-card",
     "sd-card-zoom": "sd-card-ingrandita",
+    "led": "led",
     "settings": "impostazioni",
     "system-info": "sistema",
     "display-test": "test-schermo",

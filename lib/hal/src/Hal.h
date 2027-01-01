@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 
+#include "LedLight.h"
 #include "TouchCorrection.h"
 
 /// Fotografia dello stato della scheda.
@@ -43,6 +44,9 @@ public:
 
     /// Applica una correzione ai punti toccati da qui in poi.
     virtual void setTouchCorrection(const TouchCorrection& correction) = 0;
+
+    /// Accende il LED RGB con la potenza indicata per ogni componente; nero lo spegne.
+    virtual void setLed(const Rgb& power) = 0;
 
     /// Dita appoggiate all'ultima lettura del touch, al massimo due. LVGL ne gestisce una
     /// sola: questa funzione serve ai gesti con due dita, dentro gli eventi di pressione.

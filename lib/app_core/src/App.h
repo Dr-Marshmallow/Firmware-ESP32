@@ -33,15 +33,18 @@ public:
     virtual bool onBack() { return false; }
 };
 
+/// Funzione che crea un'applicazione.
+using AppFactory = std::unique_ptr<App> (*)(AppContext& context);
+
 /// Voce del registro delle applicazioni.
 struct AppDescriptor {
     const char* id;    ///< Identificatore stabile e univoco, es. "settings".
     const char* name;  ///< Nome mostrato all'utente.
     const char* icon;  ///< Simbolo LVGL, es. LV_SYMBOL_SETTINGS.
-    std::unique_ptr<App> (*create)(AppContext& context);
+    AppFactory create;
 };
 
-/// Funzione di creazione pronta all'uso per AppDescriptor::create.
+/// AppFactory pronta all'uso.
 template <typename T>
 std::unique_ptr<App> makeApp(AppContext& context) {
     return std::unique_ptr<App>(new T(context));

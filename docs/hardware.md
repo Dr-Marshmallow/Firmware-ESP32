@@ -20,7 +20,7 @@ Le altre schede "CYD" hanno piedinature diverse, anche a parità di dimensioni.
 | Tasto BOOT | 0 |
 | Connettore di espansione | 2, 3, 14, 21 |
 
-Il firmware usa per ora display, touch, microSD e tensione della batteria. I pin già in uso sono in
+Il firmware usa per ora display, touch, microSD, LED RGB e tensione della batteria. I pin già in uso sono in
 `src/board/Pins.h`.
 
 Note:
@@ -36,6 +36,8 @@ Note:
   compaiono nel log con il prefisso `[touch]`.
 - Il touch riconosce due dita. `Hal::touches()` le restituisce entrambe, LVGL ne usa una sola.
 - La microSD usa il bus a 4 bit. Arduino legge FAT16 e FAT32, non exFAT.
+- Il LED RGB riceve i dati nell'ordine verde, rosso, blu e conserva il colore anche se la scheda si
+  riavvia: per questo il firmware lo imposta sempre all'avvio.
 - La USB è quella integrata nell'ESP32-S3: non servono driver su Windows 10 e 11.
 
 ## USB

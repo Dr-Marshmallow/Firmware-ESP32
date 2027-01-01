@@ -7,13 +7,15 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ### Aggiunto
 
+- **LED**: nuova sezione per accendere il LED RGB e sceglierne colore, saturazione e intensità.
 - **SD card**: nuova sezione per sfogliare le foto JPG e PNG della scheda SD e ingrandirle con due
   dita o con un doppio tocco.
 - Licenza MIT, valida anche per le versioni precedenti, ed elenco dei componenti di terze parti.
 
 ### Modificato
 
-- **Test schermo** si trova ora nelle **Impostazioni**.
+- **Test schermo** e **Sistema** si trovano ora nelle **Impostazioni**, in un gruppo separato
+  dall'orientamento.
 
 ## [0.2.0] - 2027-01-01
 

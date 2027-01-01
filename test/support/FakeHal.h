@@ -14,6 +14,8 @@ public:
 
     void setTouchCorrection(const TouchCorrection& value) override { touchCorrection = value; }
 
+    void setLed(const Rgb& power) override { led = power; }
+
     SystemStatus systemStatus() override {
         return {"v0.1.0", "ESP32-S3", 240,     16 * 1024 * 1024, 214 * 1024, 320 * 1024, 8100 * 1024,
                 8192 * 1024, 4125, 3725};
@@ -43,4 +45,5 @@ public:
     int rotation = -1;
     int saves = 0;
     TouchCorrection touchCorrection;
+    Rgb led{1, 2, 3};
 };

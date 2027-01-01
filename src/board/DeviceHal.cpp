@@ -42,6 +42,10 @@ void DeviceHal::setTouchCorrection(const TouchCorrection& correction) {
 
 void DeviceHal::setRotation(uint8_t quarterTurns) { lvglPortRotate(display_, quarterTurns); }
 
+void DeviceHal::setLed(const Rgb& power) {
+    rgbLedWriteOrdered(pins::kRgbLed, LED_COLOR_ORDER_GRB, power.red, power.green, power.blue);
+}
+
 SystemStatus DeviceHal::systemStatus() {
     SystemStatus status{};
     status.firmware = FW_VERSION;

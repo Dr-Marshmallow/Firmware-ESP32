@@ -11,8 +11,8 @@ richiede solo una classe e una riga nel registro.
 | **PC Deck** | Uso di CPU, GPU e RAM, temperature, volume, luminosità e riproduzione multimediale, avvio di applicazioni, limiti di Claude |
 | **Screen saver** | Acquario tropicale, caminetto e Game of Life a tutto schermo |
 | **Giochi** | Tetris, Prato fiorito e Blackjack |
-| **Impostazioni** | Luminosità e orientamento del display della scheda, calibrazione e prova del tocco |
-| **Sistema** | Versione del firmware, memoria, batteria |
+| **Impostazioni** | Luminosità e orientamento del display della scheda, calibrazione del tocco, test dello schermo, versione del firmware, memoria e batteria |
+| **LED** | Colore e intensità del LED RGB della scheda |
 | **SD card** | Foto della scheda SD, da sfogliare e ingrandire con il tocco |
 
 ### Girare lo schermo
@@ -26,6 +26,12 @@ Se devi premere più in alto o di lato rispetto a un elemento, apri **Impostazio
 tocco** e tocca i quattro mirini come fai di solito. Basta una volta per tutti gli orientamenti;
 se in uno il tocco resta impreciso, ripeti la calibrazione con quell'orientamento. Senza tocchi
 per 20 secondi si annulla.
+
+## Regolare il LED
+
+In **LED** scegli colore, saturazione e intensità del LED RGB della scheda: cambia mentre muovi i
+cursori. Con la saturazione a zero la luce è bianca. Il LED resta acceso anche quando esci, e la
+scelta viene ripresa alla riaccensione.
 
 ## Vedere le foto
 
@@ -85,9 +91,9 @@ Le immagini sono disegnate dal codice del firmware durante i test sul PC, con da
 |:---:|:---:|
 | <img src="docs/images/sd-card.png" width="180" alt="Foto intera con posizione e nome"> | <img src="docs/images/sd-card-ingrandita.png" width="180" alt="Dettaglio della stessa foto"> |
 
-| Impostazioni | Impostazioni: test schermo | Sistema |
-|:---:|:---:|:---:|
-| <img src="docs/images/impostazioni.png" width="180" alt="Luminosità, quattro orientamenti, calibrazione e test dello schermo"> | <img src="docs/images/test-schermo.png" width="180" alt="Colori e angoli da toccare"> | <img src="docs/images/sistema.png" width="180" alt="Versione, memoria e batteria"> |
+| LED | Impostazioni | Test schermo | Sistema |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/led.png" width="180" alt="Anteprima, accensione e cursori per colore, saturazione e intensità"> | <img src="docs/images/impostazioni.png" width="180" alt="Luminosità, quattro orientamenti, strumenti separati in fondo"> | <img src="docs/images/test-schermo.png" width="180" alt="Colori e angoli da toccare"> | <img src="docs/images/sistema.png" width="180" alt="Versione, memoria e batteria"> |
 
 In orizzontale le schermate si adattano alla larghezza:
 
@@ -189,7 +195,7 @@ Guide:
 - I messaggi dei commit seguono [Conventional Commits](https://www.conventionalcommits.org/it/).
 - A ogni push GitHub Actions compila firmware e programma per Windows ed esegue tutti i test.
 - Le versioni seguono il [versionamento semantico](https://semver.org/lang/it/) e sono
-  mostrate dal firmware nell'app Sistema.
+  mostrate dal firmware in **Impostazioni > Sistema**.
 - Password e chiavi non vanno mai nel repository.
 
 I font in `lib/ui/src/fonts` si rigenerano con `lv_font_conv`: il comando è in testa a ogni file.

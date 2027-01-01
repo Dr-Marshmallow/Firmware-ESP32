@@ -41,9 +41,19 @@ public:
     /// rotazioni mai calibrate: lo spostamento dipende da come si guarda e si tocca lo schermo.
     void saveTouchCorrection(const TouchCorrection& correction);
 
+    const LedLight& led() const { return led_; }
+
+    /// Applica subito la luce del LED, senza salvarla.
+    void previewLed(const LedLight& light);
+
+    /// Salva la luce attuale del LED, se è cambiata.
+    void saveLed();
+
 private:
     Hal& hal_;
     uint8_t brightness_ = kDefaultBrightness;
     uint8_t savedBrightness_ = kDefaultBrightness;
     uint8_t rotation_ = 0;
+    LedLight led_;
+    LedLight savedLed_;
 };

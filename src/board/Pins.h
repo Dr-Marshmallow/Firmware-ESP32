@@ -28,6 +28,9 @@ constexpr int8_t kSdD1 = 41;
 constexpr int8_t kSdD2 = 48;
 constexpr int8_t kSdD3 = 47;
 
+// LED RGB WS2812, uno solo.
+constexpr uint8_t kRgbLed = 42;
+
 // Tensione della batteria, dimezzata da un partitore.
 constexpr uint8_t kBatteryAdc = 9;
 }  // namespace pins
