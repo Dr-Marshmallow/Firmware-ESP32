@@ -129,7 +129,7 @@ void begin() {
 
     settings.begin();
     shell.begin(
-        kApps, kAppCount, [](size_t index) { apps.open(index); }, [] { apps.close(); },
+        kApps, kAppCount, [](size_t index) { apps.open(index); }, [] { apps.back(); },
         [] {
             settings.rotate();
             apps.restart();
@@ -227,7 +227,8 @@ void test_pc_deck_shows_state_and_sends_controls() {
 
 void test_pc_deck_launches_apps_and_shows_errors() {
     tapLabel("PC Deck");
-    pcSends("{\"t\":\"apps\",\"names\":[\"Browser\",\"Esplora file\",\"Blocco note\",\"Calcolatrice\"]}\n");
+    pcSends("{\"t\":\"apps\",\"names\":[\"Browser\",\"Esplora file\",\"Blocco note\",\"Calcolatrice\","
+            "\"Gestione attività\",\"Terminale\",\"Claude\",\"Pannello di controllo\"]}\n");
     tapLabel("App");
     snapshot("pc-deck-apps");
     channel.sent.clear();
@@ -315,6 +316,117 @@ void test_app_can_close_while_a_screen_saver_runs() {
     TEST_ASSERT_NULL(apps.current());
 }
 
+void test_tetris_plays_and_remembers_the_best_score() {
+    hal.stored.erase("tetris-best");
+    tapLabel("Giochi");
+    snapshot("games");
+    tapLabel("Tetris");
+    for (const char* button : {LV_SYMBOL_LEFT "", LV_SYMBOL_REFRESH "", LV_SYMBOL_RIGHT ""}) {
+        // Il primo simbolo LEFT è il tasto Indietro: si cerca solo nel contenuto.
+        lv_obj_t* content = lv_obj_get_child(lv_screen_active(), 1);
+        lv_area_t area;
+        lv_obj_get_coords(findLabel(button, content), &area);
+        tap((area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2);
+    }
+    for (int i = 0; i < 4; ++i) tapLabel(LV_SYMBOL_DOWNLOAD);
+    run(1000);
+    snapshot("tetris");
+    TEST_ASSERT_NULL(findLabel("Record 0"));
+
+    // Ruotando lo schermo la partita resta, in pausa.
+    lv_obj_t* score = findLabel("Record");
+    const std::string before = lv_label_get_text(score);
+    for (int i = 0; i < 4; ++i) {
+        tap(screenWidth() - 20, 20);
+        TEST_ASSERT_FALSE(lv_obj_is_hidden(findLabel("Pausa")));
+        TEST_ASSERT_EQUAL_STRING(before.c_str(), lv_label_get_text(findLabel("Record")));
+    }
+    tapLabel("Pausa");
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(findLabel("Pausa")));
+
+    for (int i = 0; i < 60 && !findLabel("Fine partita"); ++i) tapLabel(LV_SYMBOL_DOWNLOAD);
+    snapshot("tetris-over");
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(findLabel("Fine partita")));
+    TEST_ASSERT_GREATER_THAN(0, hal.stored["tetris-best"]);
+    tapLabel("Fine partita");
+    TEST_ASSERT_NULL(findLabel("Fine partita"));
+
+    // Indietro torna prima all'elenco, poi alla schermata principale.
+    tapBack();
+    TEST_ASSERT_EQUAL_STRING("games", apps.current()->id);
+    TEST_ASSERT_NOT_NULL(findLabel("Tetris"));
+    tapBack();
+    TEST_ASSERT_NULL(apps.current());
+}
+
+/// Tocca una casella di Prato fiorito.
+void touchField(int x, int y, uint32_t ms) {
+    const bool landscape = screenWidth() > screenHeight();
+    const int cell = landscape ? 25 : 30;
+    touch((landscape ? 118 : 0) + x * cell + cell / 2, (landscape ? 40 : 80) + y * cell + cell / 2);
+    run(ms);
+    release();
+}
+
+void test_minesweeper_reveals_and_flags() {
+    tapLabel("Giochi");
+    tapLabel("Prato fiorito");
+    TEST_ASSERT_NOT_NULL(findLabel("Fiori: 10"));
+    touchField(7, 0, 600);  // Un tocco lungo segna senza scoprire.
+    TEST_ASSERT_NOT_NULL(findLabel("Fiori: 9"));
+    touchField(3, 4, 0);
+    run(2000);
+    TEST_ASSERT_NULL(findLabel("0 s"));
+    snapshot("minesweeper");
+
+    // Ruotando la partita resta com'era.
+    tap(screenWidth() - 20, 20);
+    TEST_ASSERT_NOT_NULL(findLabel("Fiori: 9"));
+    for (int i = 0; i < 3; ++i) tap(screenWidth() - 20, 20);
+
+    for (int i = 0; i < 64 && findLabel("Fiori:"); ++i) touchField(i % 8, i / 8, 0);
+    snapshot("minesweeper-over");
+    TEST_ASSERT_NULL(findLabel("Fiori:"));
+    tapLabel(LV_SYMBOL_REFRESH);
+    TEST_ASSERT_NOT_NULL(findLabel("Fiori: 10"));
+    tapLabel("Bandierina");
+    touchField(0, 0, 0);
+    TEST_ASSERT_NOT_NULL(findLabel("Fiori: 9"));
+    tapBack();
+    tapBack();
+}
+
+void test_blackjack_plays_and_remembers_the_chips() {
+    hal.stored["bj-chips"] = 250;
+    tapLabel("Giochi");
+    tapLabel("Blackjack");
+    TEST_ASSERT_NOT_NULL(findLabel("Gettoni: 250   Puntata: 10"));
+    tapLabel("+ 10");
+    TEST_ASSERT_NOT_NULL(findLabel("Puntata: 20"));
+    bool pictured = false;
+    for (int hand = 0; hand < 8; ++hand) {
+        tapLabel("Gioca");
+        // Con un blackjack la mano finisce subito.
+        if (!findLabel("Carta")) continue;
+        tapLabel("Carta");
+        if (findLabel("Carta") && !pictured) {
+            snapshot("blackjack");
+            pictured = true;
+            tap(screenWidth() - 20, 20);
+            for (int i = 0; i < 3; ++i) tap(screenWidth() - 20, 20);
+        }
+        if (findLabel("Stai")) tapLabel("Stai");
+        run(8000);
+        TEST_ASSERT_NOT_NULL(findLabel("Banco: "));
+        if (hand == 2) snapshot("blackjack-over");
+        if (findLabel("Ricomincia")) tapLabel("Ricomincia");
+    }
+    tapBack();
+    TEST_ASSERT_NOT_NULL(findLabel("Blackjack"));
+    TEST_ASSERT_NOT_EQUAL(250, hal.stored["bj-chips"]);
+    tapBack();
+}
+
 void runAll() {
     RUN_TEST(test_home_lists_every_app);
     RUN_TEST(test_every_app_opens_and_closes);
@@ -327,6 +439,9 @@ void runAll() {
     RUN_TEST(test_display_test_shows_touch_position);
     RUN_TEST(test_screen_savers_fill_the_screen_until_touched);
     RUN_TEST(test_app_can_close_while_a_screen_saver_runs);
+    RUN_TEST(test_tetris_plays_and_remembers_the_best_score);
+    RUN_TEST(test_minesweeper_reveals_and_flags);
+    RUN_TEST(test_blackjack_plays_and_remembers_the_chips);
 }
 
 int main() {

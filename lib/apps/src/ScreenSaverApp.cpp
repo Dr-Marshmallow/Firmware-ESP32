@@ -2,33 +2,22 @@
 
 #include <new>
 
+#include "ChoiceList.h"
 #include "ScreenSaverRegistry.h"
-#include "UiFonts.h"
-#include "UiLayout.h"
 
 namespace {
 constexpr uint32_t kFrameMs = 40;
 }  // namespace
 
 void ScreenSaverApp::onStart(lv_obj_t* parent) {
-    lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(parent, 10, 0);
+    ui::beginChoices(parent);
 
     message_ = lv_label_create(parent);
     lv_label_set_text(message_, "Scegli lo screen saver.\nPer uscire tocca lo schermo.");
     lv_obj_set_width(message_, lv_pct(100));
 
-    const int32_t choiceHeight = ui::isLandscape() ? 38 : 56;
     for (size_t i = 0; i < kScreenSaverCount; ++i) {
-        lv_obj_t* choice = lv_button_create(parent);
-        lv_obj_set_size(choice, lv_pct(100), choiceHeight);
-        lv_obj_set_style_bg_color(choice, lv_palette_darken(LV_PALETTE_BLUE_GREY, 3), 0);
-        lv_obj_set_user_data(choice, reinterpret_cast<void*>(i));
-        lv_obj_add_event_cb(choice, onChosen, LV_EVENT_CLICKED, this);
-        lv_obj_t* name = lv_label_create(choice);
-        lv_label_set_text(name, kScreenSavers[i].name);
-        lv_obj_set_style_text_font(name, &ui_font_20, 0);
-        lv_obj_align(name, LV_ALIGN_LEFT_MID, 0, 0);
+        ui::addChoice(parent, kScreenSavers[i].name, i, onChosen, this);
     }
 
     // Copre tutto lo schermo, compresa la barra con il titolo.
@@ -75,9 +64,7 @@ void ScreenSaverApp::stop() {
 }
 
 void ScreenSaverApp::onChosen(lv_event_t* event) {
-    auto* self = static_cast<ScreenSaverApp*>(lv_event_get_user_data(event));
-    lv_obj_t* choice = lv_event_get_current_target_obj(event);
-    self->play(reinterpret_cast<size_t>(lv_obj_get_user_data(choice)));
+    static_cast<ScreenSaverApp*>(lv_event_get_user_data(event))->play(ui::choiceIndex(event));
 }
 
 void ScreenSaverApp::onTouched(lv_event_t* event) {

@@ -42,6 +42,9 @@ public:
     /// Chiede di chiudere l'app aperta.
     void close();
 
+    /// Tasto Indietro: l'app può tornare a una propria schermata, altrimenti si chiude.
+    void back();
+
     /// Chiede di richiudere e riaprire l'app aperta, per esempio dopo una rotazione.
     void restart();
 

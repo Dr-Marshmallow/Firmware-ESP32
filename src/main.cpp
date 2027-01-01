@@ -50,7 +50,7 @@ void setup() {
 
     settings.begin();
     shell.begin(
-        kApps, kAppCount, [](size_t index) { apps.open(index); }, [] { apps.close(); },
+        kApps, kAppCount, [](size_t index) { apps.open(index); }, [] { apps.back(); },
         [] {
             settings.rotate();
             apps.restart();
