@@ -78,7 +78,10 @@ o successivo.
 | Tocca con un dito | Clic sinistro; due tocchi rapidi fanno un doppio clic |
 | Tocca, ritocca subito e muovi | Trascina, finché alzi il dito |
 | Tocca con due dita | Clic destro |
-| Muovi due dita in verticale | Scorre la pagina |
+| Muovi due dita in verticale | Scorre la pagina sotto il puntatore |
+
+Mentre sono appoggiate due dita compare la scritta "Due dita". Se non compare, tienile un po' più
+lontane: troppo vicine, il touch ne vede una sola.
 
 Windows non permette al programma di fare clic nelle finestre aperte come amministratore, per esempio
 Gestione attività.

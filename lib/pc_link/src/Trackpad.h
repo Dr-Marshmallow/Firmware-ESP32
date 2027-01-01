@@ -42,6 +42,9 @@ public:
     /// Tutte le dita si sono alzate.
     void end(uint32_t nowMs);
 
+    /// Le dita appoggiate sono state riconosciute come due.
+    bool twoFingers() const { return touching_ && maxCount_ == 2; }
+
     /// Il tocco è stato interrotto, o il trackpad si chiude: rilascia il pulsante.
     void cancel();
 

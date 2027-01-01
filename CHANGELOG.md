@@ -15,6 +15,8 @@ presente.
 
 ### Corretto
 
+- **Trackpad**: lo scorrimento con due dita non aveva effetto in molti programmi e si fermava con le
+  dita vicine.
 - **Trackpad**: il puntatore andava a scatti. Ora segue il dito con un movimento filtrato, senza
   l'accelerazione di Windows.
 - **PC Deck per Windows**: la lettura del volume non blocca più il programma per quasi due decimi

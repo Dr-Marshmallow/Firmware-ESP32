@@ -10,8 +10,9 @@ constexpr float kSlowGain = 1.1f;
 constexpr float kGainPerSpeed = 5.0f;
 constexpr float kMaxGain = 6.0f;
 
-/// Unità della rotellina per pixel: uno scatto ne vale 120.
-constexpr float kScrollPerPixel = 4.0f;
+/// Lo scorrimento si invia a scatti interi: molti programmi ignorano quelli parziali.
+constexpr int kWheelNotch = 120;
+constexpr float kPixelsPerNotch = 16.0f;
 
 /// Tempi dei filtri. Il touch aggiorna il punto meno spesso di quanto lo si legge e a passi
 /// di un pixel: senza filtri il puntatore andrebbe a scatti.
@@ -56,10 +57,13 @@ void Trackpad::track(const Finger (&fingers)[2], int count, uint32_t nowMs) {
         restart(x, y);
         return;
     }
-    // Alzando due dita una delle due resta appoggiata un istante: non deve muovere nulla.
-    if (count < maxCount_) return;
+    // Da qui in poi le dita contano per due anche se se ne legge una sola: vicine, il touch le
+    // confonde di continuo, e non devono né fermare lo scorrimento né muovere il puntatore.
+    const bool two = maxCount_ == 2;
 
     if (!moved_) {
+        // Alzando le dita dopo un tocco una delle due resta appoggiata un istante.
+        if (two && count == 1) return;
         if (std::abs(x - startX_) <= kSlop && std::abs(y - startY_) <= kSlop) return;
         // Lo spostamento fatto fin qui serviva a riconoscere il gesto: non si recupera.
         moved_ = true;
@@ -71,7 +75,7 @@ void Trackpad::track(const Finger (&fingers)[2], int count, uint32_t nowMs) {
     const float dy = (y - y_) * follow;
     x_ += dx;
     y_ += dy;
-    if (count == 2) {
+    if (two) {
         scroll(dy);
     } else {
         move(dx, dy, elapsed);
@@ -148,8 +152,8 @@ void Trackpad::move(float dx, float dy, uint32_t elapsedMs) {
 
 void Trackpad::scroll(float dy) {
     // La pagina segue le dita, come su un telefono.
-    scroll_ += dy * kScrollPerPixel;
-    const int amount = static_cast<int>(scroll_);
-    if (amount == 0 || !flush() || !pc_.scrollMouse(amount)) return;
-    scroll_ -= static_cast<float>(amount);
+    scroll_ += dy / kPixelsPerNotch;
+    const int notches = static_cast<int>(scroll_);
+    if (notches == 0 || !flush() || !pc_.scrollMouse(notches * kWheelNotch)) return;
+    scroll_ -= static_cast<float>(notches);
 }

@@ -275,8 +275,30 @@ void test_trackpad_moves_faster_with_speed_and_scrolls() {
     f.track(1, 90, 20);
     f.pad.end(f.now);
     const std::string sent = f.take();
-    TEST_ASSERT_EQUAL(0, sent.find("{\"t\":\"scroll\",\"v\":-"));
+    TEST_ASSERT_EQUAL(0, sent.find("{\"t\":\"scroll\",\"v\":-120}"));
     TEST_ASSERT_EQUAL(std::string::npos, sent.find("move"));
+}
+
+int notches(const std::string& sent) {
+    int count = 0;
+    const std::string message = "{\"t\":\"scroll\",\"v\":120}";
+    for (size_t at = sent.find(message); at != std::string::npos; at = sent.find(message, at + 1)) ++count;
+    return count;
+}
+
+/// Due dita vicine: il touch a tratti ne vede una sola, ma si continua a scorrere.
+void test_trackpad_scrolls_with_close_fingers() {
+    PadFixture f;
+    f.pad.begin(f.now);
+    f.track(1, 50, 50);
+    TEST_ASSERT_FALSE(f.pad.twoFingers());
+    for (int i = 0; i < 40; ++i) f.track(i % 10 < 3 ? 2 : 1, 50, 50 + 4 * i);
+    TEST_ASSERT_TRUE(f.pad.twoFingers());
+    f.pad.end(f.now);
+    const std::string sent = f.take();
+    TEST_ASSERT_GREATER_OR_EQUAL(4, notches(sent));
+    TEST_ASSERT_EQUAL(std::string::npos, sent.find("move"));
+    TEST_ASSERT_EQUAL(std::string::npos, sent.find("button"));
 }
 
 /// Il touch aggiorna il punto più di rado delle letture: il puntatore deve restare fluido.
@@ -304,6 +326,7 @@ int main() {
     RUN_TEST(test_trackpad_taps_are_clicks);
     RUN_TEST(test_trackpad_drags_after_a_tap);
     RUN_TEST(test_trackpad_never_leaves_the_button_down);
+    RUN_TEST(test_trackpad_scrolls_with_close_fingers);
     RUN_TEST(test_trackpad_smooths_a_slow_touch_panel);
     RUN_TEST(test_trackpad_moves_faster_with_speed_and_scrolls);
     return UNITY_END();

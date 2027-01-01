@@ -54,6 +54,7 @@ private:
     static void showMeter(const Meter& meter, int value, int temperature = kUnknown);
 
     void showState(uint32_t nowMs);
+    void showPadHint();
     void showClaude();
     void showNotice(const char* text, uint32_t nowMs);
 
@@ -86,8 +87,7 @@ private:
 
     Trackpad trackpad_;
     lv_obj_t* padHint_ = nullptr;
-    bool padShown_ = false;
-    bool mouse_ = false;  ///< Il PC accetta i comandi del trackpad.
+    const char* padText_ = nullptr;
 
     uint32_t stateRevision_ = 0;
     uint32_t appsRevision_ = 0;

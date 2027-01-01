@@ -260,6 +260,7 @@ void PcDeckApp::onStop() { trackpad_.cancel(); }
 
 void PcDeckApp::onTick(uint32_t nowMs) {
     trackpad_.update(nowMs);
+    showPadHint();
     lv_obj_set_hidden(tabs_, !pc_.connected());
     lv_obj_set_hidden(waiting_, pc_.connected());
 
@@ -288,15 +289,6 @@ void PcDeckApp::showState(uint32_t nowMs) {
     const PcState& state = pc_.state();
     updateSlider(volume_, state.volume, nowMs);
     updateSlider(brightness_, state.brightness, nowMs);
-    if (!padShown_ || mouse_ != state.mouse) {
-        padShown_ = true;
-        mouse_ = state.mouse;
-        lv_label_set_text(padHint_,
-                          mouse_ ? "Un dito: sposta il puntatore, tocca per il clic sinistro\n\n"
-                                   "Tocca, ritocca subito e muovi: trascina\n\n"
-                                   "Due dita: scorri la pagina, tocca per il clic destro"
-                                 : "Per usare il trackpad aggiorna PC Deck sul PC");
-    }
     lv_label_set_text(muteIcon_, state.mute ? LV_SYMBOL_MUTE : LV_SYMBOL_VOLUME_MAX);
     showMeter(cpu_, state.cpu, state.temperature);
     showMeter(gpu_, state.gpu, state.gpuTemperature);
@@ -326,6 +318,20 @@ void PcDeckApp::showMeter(const Meter& meter, int percent, int temperature) {
     lv_label_set_text(meter.value, text.c_str());
     lv_bar_set_value(meter.bar, percent == kUnknown ? 0 : percent, LV_ANIM_OFF);
     lv_obj_set_style_bg_color(meter.bar, levelColor(percent), LV_PART_INDICATOR);
+}
+
+void PcDeckApp::showPadHint() {
+    const char* text = "Per usare il trackpad aggiorna PC Deck sul PC";
+    if (trackpad_.twoFingers()) {
+        text = "Due dita";  // Conferma che il touch le distingue.
+    } else if (pc_.state().mouse) {
+        text = "Un dito: sposta il puntatore, tocca per il clic sinistro\n\n"
+               "Tocca, ritocca subito e muovi: trascina\n\n"
+               "Due dita: scorri la pagina, tocca per il clic destro";
+    }
+    if (text == padText_) return;  // Ridisegnare a ogni giro rallenterebbe il puntatore.
+    padText_ = text;
+    lv_label_set_text_static(padHint_, text);
 }
 
 void PcDeckApp::showClaude() {

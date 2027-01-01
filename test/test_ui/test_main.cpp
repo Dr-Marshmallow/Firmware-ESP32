@@ -263,6 +263,18 @@ void test_pc_deck_trackpad() {
     TEST_ASSERT_EQUAL_STRING((left + "true}\n" + left + "false}\n").c_str(), channel.sent.c_str());
     channel.sent.clear();
     spread = 60;
+    touch(100, 150);
+    TEST_ASSERT_NOT_NULL(findLabel("Due dita"));
+    TEST_ASSERT_NULL(findLabel("Un dito"));
+    release();
+    TEST_ASSERT_NOT_NULL(findLabel("Un dito"));
+    channel.sent.clear();
+    touch(100, 180);
+    touch(100, 150);
+    touch(100, 100);
+    release();
+    TEST_ASSERT_NOT_NULL(std::strstr(channel.sent.c_str(), "{\"t\":\"scroll\",\"v\":-"));
+    channel.sent.clear();
     tap(100, 150);
     spread = 0;
     TEST_ASSERT_EQUAL(0, channel.sent.find("{\"t\":\"button\",\"v\":\"right\",\"down\":true}"));
