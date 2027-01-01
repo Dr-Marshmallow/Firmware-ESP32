@@ -11,8 +11,8 @@ import subprocess
 import sys
 import time
 import winreg
+from html import escape
 from pathlib import Path
-from xml.sax.saxutils import escape
 
 import comtypes
 import comtypes.client

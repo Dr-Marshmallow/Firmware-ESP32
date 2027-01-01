@@ -80,6 +80,10 @@ def build_executable() -> None:
             f"--add-data={ROOT / 'config.example.toml'};.",
             "--exclude-module=tkinter",
             "--exclude-module=unittest",
+            # Crittografia di rete, mai usata: da sola occupa un quarto dell'installer.
+            "--exclude-module=ssl",
+            "--exclude-module=_ssl",
+            "--exclude-module=_hashlib",
             f"--distpath={DIST}",
             f"--workpath={WORK}",
             f"--specpath={WORK}",
