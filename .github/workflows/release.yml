@@ -26,12 +26,16 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: firmware
+      - uses: actions/download-artifact@v8
+        with:
+          name: companion
+          path: companion-dist
       - name: Prepara i file
         run: |
           python3 tools/release_notes.py "$TAG" > notes.md
           mkdir dist
           mv firmware-merged.bin "dist/firmware-fnk0104b-$TAG.bin"
-          git archive --format=zip --prefix=pcdeck/ -o "dist/pcdeck-windows-$TAG.zip" HEAD:companion
+          mv companion-dist/Installa-PC-Deck.exe "dist/Installa-PC-Deck-$TAG.exe"
           (cd dist && sha256sum -- * > SHA256SUMS.txt)
       - name: Crea la release
         run: |
