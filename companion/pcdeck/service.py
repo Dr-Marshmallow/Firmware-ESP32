@@ -1,7 +1,9 @@
 """Ciclo principale: collega la scheda ai controlli del PC."""
 
 import logging
+import threading
 import time
+from collections.abc import Callable
 from datetime import datetime
 
 import psutil
@@ -18,8 +20,55 @@ log = logging.getLogger("pcdeck")
 STATE_SECONDS = 1.0
 RETRY_SECONDS = 3.0
 
-# Porta USB integrata dell'ESP32-S3.
-USB_VID, USB_PID = 0x303A, 0x1001
+# Porta USB del firmware (seriale e unità con l'installer).
+USB_VID, USB_PID = 0x303A, 0x4003
+
+
+class Control:
+    """Stato del collegamento, letto e comandato dall'icona da un altro thread."""
+
+    def __init__(self, on_change: Callable[[], None] = lambda: None):
+        self._on_change = on_change
+        self._wake = threading.Event()
+        self.paused = False
+        self.stopped = False
+        self.port: str | None = None
+
+    @property
+    def active(self) -> bool:
+        return not (self.paused or self.stopped)
+
+    @property
+    def status(self) -> str:
+        if self.paused:
+            return "disattivato"
+        return f"collegato a {self.port}" if self.port else "in attesa della scheda"
+
+    def pause(self) -> None:
+        self.paused = True
+        self._changed()
+
+    def resume(self) -> None:
+        self.paused = False
+        self._changed()
+
+    def stop(self) -> None:
+        self.stopped = True
+        self._changed()
+
+    def set_port(self, port: str | None) -> None:
+        if port != self.port:
+            self.port = port
+            self._on_change()
+
+    def wait(self, seconds: float | None) -> None:
+        """Attende, ma torna subito se arriva un comando."""
+        self._wake.wait(seconds)
+        self._wake.clear()
+
+    def _changed(self) -> None:
+        self._wake.set()
+        self._on_change()
 
 
 def find_port(configured: str) -> str | None:
@@ -37,25 +86,36 @@ def open_port(name: str) -> serial.Serial:
     port.baudrate = 115200
     port.timeout = 0.05
     port.write_timeout = 1
-    # Sull'ESP32-S3 queste linee comandano il riavvio: vanno tenute a riposo.
-    port.dtr = False
+    # DTR segnala alla scheda che il programma ascolta. RTS resta a riposo: insieme
+    # comandano il riavvio per l'aggiornamento del firmware.
+    port.dtr = True
     port.rts = False
     port.open()
     return port
 
 
 class Service:
-    def __init__(self, config_file: ConfigFile, volume, brightness, thermometer, gpu_load, usage):
+    def __init__(
+        self,
+        config_file: ConfigFile,
+        volume,
+        brightness,
+        thermometer,
+        gpu_load,
+        usage,
+        control: Control | None = None,
+    ):
         self._config_file = config_file
         self._volume = volume
         self._brightness = brightness
         self._thermometer = thermometer
         self._gpu_load = gpu_load
         self._usage = usage
+        self._control = control or Control()
         psutil.cpu_percent()  # La prima lettura serve solo come riferimento.
 
     @classmethod
-    def for_this_pc(cls, config_file: ConfigFile) -> "Service":
+    def for_this_pc(cls, config_file: ConfigFile, control: Control) -> "Service":
         usage = UsageMonitor()
         usage.start()
         return cls(
@@ -65,6 +125,7 @@ class Service:
             temperature.open_source(),
             gpu.open_load(),
             usage,
+            control,
         )
 
     # Messaggi verso la scheda
@@ -132,34 +193,43 @@ class Service:
             return False
 
     def run(self) -> None:
-        waiting = False
-        while True:
+        """Tiene collegata la scheda finché non arriva Control.stop()."""
+        control = self._control
+        problem = None
+        while not control.stopped:
+            if control.paused:
+                control.wait(None)
+                continue
             self.reload_config()
             name = find_port(self._config_file.config.port)
-            if name is None:
-                if not waiting:
-                    log.info("In attesa della scheda...")
-                waiting = True
-            else:
+            if name is not None:
                 try:
                     with open_port(name) as port:
                         log.info("Collegato a %s", name)
-                        waiting = False
+                        problem = None
+                        control.set_port(name)
                         self.serve(port)
+                    log.info("Collegamento chiuso")
                 except serial.SerialException as error:
-                    if not waiting:
+                    if str(error) != problem:  # Non si ripete a ogni tentativo.
+                        problem = str(error)
                         log.warning("%s: %s", name, error)
-                    waiting = True
-            time.sleep(RETRY_SECONDS)
+                finally:
+                    control.set_port(None)
+            if control.active:
+                control.wait(RETRY_SECONDS)
 
     def serve(self, port) -> None:
-        """Scambia messaggi finché la porta resta aperta (poi solleva SerialException)."""
+        """Scambia messaggi finché il collegamento è attivo.
+
+        Solleva SerialException se la scheda viene scollegata.
+        """
         claude = self.claude()
         for message in (self.apps(), claude, self.state()):
             port.write(protocol.encode(message))
         buffer = b""
         next_state = time.monotonic() + STATE_SECONDS
-        while True:
+        while self._control.active:
             buffer += port.read(max(1, port.in_waiting))
             *lines, buffer = buffer.split(b"\n")
             buffer = buffer[-protocol.MAX_LINE:]

@@ -1,0 +1,3 @@
+-r requirements.txt
+pycdlib==1.23.0
+pyinstaller==6.22.3

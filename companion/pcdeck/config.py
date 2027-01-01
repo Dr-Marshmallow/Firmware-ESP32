@@ -5,9 +5,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-CONFIG_PATH = ROOT / "config.toml"
-EXAMPLE_PATH = ROOT / "config.example.toml"
+from .paths import CONFIG_PATH, EXAMPLE_PATH
 
 MAX_APPS = 12
 MAX_NAME_LENGTH = 20
@@ -67,6 +65,7 @@ class ConfigFile:
     def __init__(self, path: Path = CONFIG_PATH, example: Path = EXAMPLE_PATH):
         self._path = path
         if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(example, path)
         self._mtime = None
         self.config = Config()

@@ -1,30 +1,40 @@
 # PC Deck per Windows
 
-Programma che collega il PC all'app **PC Deck** della scheda, via USB. Richiede Windows e
-Python 3.11 o successivo.
+Programma che collega il PC all'app **PC Deck** della scheda, via USB. Richiede Windows 10
+o 11.
 
 ## Installazione
 
-Dalla cartella `companion`, in PowerShell:
+Apri `Installa-PC-Deck.exe` e conferma. Lo trovi in due posti:
 
-```powershell
-powershell -ExecutionPolicy Bypass -File install.ps1
-```
+- nell'unità **PC Deck**, che la scheda mostra circa 15 secondi dopo il collegamento a un PC su
+  cui il programma non è in funzione;
+- nella pagina [Releases](https://github.com/Dr-Marshmallow/Firmware-ESP32/releases).
 
-Con `-Autostart` parte da solo a ogni accesso a Windows; `-RemoveAutostart` annulla la scelta.
+Si installa solo per l'utente corrente, senza diritti di amministratore, in
+`%LOCALAPPDATA%\Programs\PC Deck`. Aprire un installer più recente aggiorna il programma. Per
+rimuoverlo usa *Impostazioni > App* di Windows.
+
+Il file non ha una firma digitale: se lo scarichi da Internet, Windows può chiedere
+un'ulteriore conferma.
 
 ## Uso
 
-```powershell
-.venv\Scripts\python -m pcdeck
-```
+Il programma non ha finestre, ma un'icona accanto all'orologio, colorata quando la scheda è
+collegata e grigia quando non lo è. Windows può nasconderla sotto la freccia `^`. Con un clic si
+apre il menu:
 
-`Ctrl+C` lo chiude. I messaggi finiscono anche in `pcdeck.log`.
+| Voce | Effetto |
+|---|---|
+| **Disattiva** / **Riattiva** | Sospende il collegamento e libera la porta USB, senza chiudere il programma |
+| **Scegli le applicazioni...** | Apre `config.toml` |
+| **Avvia con Windows** | Attiva o disattiva l'avvio automatico |
+| **Chiudi** | Chiude il programma; si riapre dal menu Start |
 
 ## Applicazioni da avviare
 
-Al primo avvio viene creato `config.toml`. Modificalo con un editor di testo: la scheda si
-aggiorna appena salvi. Il file resta sul tuo PC e non finisce in git.
+L'elenco è in `config.toml`, creato al primo avvio in `%LOCALAPPDATA%\PC Deck` insieme al
+registro `pcdeck.log`. La scheda si aggiorna appena salvi. Il file resta sul tuo PC.
 
 ```toml
 [[apps]]
@@ -58,11 +68,35 @@ display segnala che l'accesso è scaduto, esegui `claude auth login`.
 
 ## Porta USB occupata
 
-Mentre è collegato, PC Deck occupa la porta della scheda: chiudilo prima di caricare un
-nuovo firmware o di aprire il monitor seriale.
+Mentre è collegato, PC Deck occupa la porta della scheda: disattivalo dal menu prima di
+caricare un nuovo firmware o di aprire il monitor seriale.
 
-## Test
+## Sviluppo
+
+Serve Python 3.11 o successivo. Dalla cartella `companion`:
 
 ```powershell
+python -m venv .venv
+.venv\Scripts\pip install -r requirements-build.txt
+.venv\Scripts\python -m pcdeck
 .venv\Scripts\python -m unittest discover -s tests
 ```
+
+Avviato dai sorgenti, il programma tiene `config.toml` e `pcdeck.log` in questa cartella, fuori
+da git, e non si installa.
+
+### Creare l'installer
+
+```powershell
+.venv\Scripts\python build.py
+```
+
+Produce nella cartella `dist`:
+
+- `Installa-PC-Deck.exe`, il programma completo in un solo file;
+- `installer.iso`, l'unità mostrata dalla scheda, che può occupare al massimo 9,75 MB.
+
+Poi, dalla cartella principale del progetto, `pio run -t upload_installer` la scrive nella
+scheda.
+
+Le icone si rigenerano con [`tools/companion_icons.py`](../tools/companion_icons.py).

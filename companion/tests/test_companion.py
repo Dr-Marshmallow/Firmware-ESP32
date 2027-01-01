@@ -6,8 +6,8 @@ from unittest import mock
 
 import serial
 
-from pcdeck import claude_usage, config, gpu, protocol, temperature
-from pcdeck.service import Service
+from pcdeck import claude_usage, config, gpu, installer, protocol, temperature
+from pcdeck.service import Control, Service
 
 NOW = datetime(2026, 12, 29, 15, 24)
 
@@ -76,7 +76,9 @@ class ClaudeUsageTest(unittest.TestCase):
             monitor.message(NOW), {"t": "claude", "error": "Accesso a Claude scaduto"}
         )
 
-        monitor = claude_usage.UsageMonitor(read=lambda: USAGE)
+        # Con l'anno esplicito il risultato non dipende dal giorno in cui gira il test.
+        usage = USAGE.replace("Dec 29,", "Dec 29, 2026,")
+        monitor = claude_usage.UsageMonitor(read=lambda: usage)
         monitor.refresh()
         message = monitor.message(datetime(2026, 12, 29, 20, 0))
         self.assertEqual(message["session"], {"pct": 0, "reset": ""})
@@ -216,9 +218,7 @@ class ServiceTest(unittest.TestCase):
         thermometer, load = mock.Mock(), mock.Mock()
         thermometer.read.return_value, thermometer.read_gpu.return_value = 47, 46
         load.read.return_value = 18
-        service = Service(
-            self.file, self.volume, self.brightness, thermometer, load, self.usage
-        )
+        service = Service(self.file, self.volume, self.brightness, thermometer, load, self.usage)
         state = service.state()
         self.assertEqual((state["temp"], state["gpu"], state["gputemp"]), (47, 18, 46))
         load.read.side_effect = OSError()
@@ -263,6 +263,68 @@ class ServiceTest(unittest.TestCase):
             port.sent,
             ["apps", "claude", "state", "state", "state", "claude", "state", "state"],
         )
+
+    def test_pause_ends_the_link_and_stop_ends_the_program(self):
+        control = Control()
+        service = Service(self.file, self.volume, self.brightness, None, None, self.usage, control)
+        self.file.reload_if_changed.return_value = False
+        statuses = []
+        port = mock.MagicMock(in_waiting=0)
+        port.__enter__.return_value = port
+
+        def read(_size):
+            statuses.append(control.status)
+            control.pause()
+            return b""
+
+        def wait(_seconds):
+            statuses.append(control.status)
+            control.stop()
+
+        port.read.side_effect = read
+        with (
+            mock.patch("pcdeck.service.find_port", return_value="COM9"),
+            mock.patch("pcdeck.service.open_port", return_value=port),
+            mock.patch.object(control, "wait", side_effect=wait),
+        ):
+            service.run()
+        self.assertEqual(statuses, ["collegato a COM9", "disattivato"])
+        port.__exit__.assert_called_once()
+
+    def test_control_reports_changes_and_resumes(self):
+        on_change = mock.Mock()
+        control = Control(on_change)
+        self.assertEqual(control.status, "in attesa della scheda")
+        control.pause()
+        self.assertFalse(control.active)
+        control.resume()
+        self.assertTrue(control.active)
+        self.assertEqual(on_change.call_count, 2)
+        control.wait(None)  # Il comando è già arrivato: non si blocca.
+
+
+class InstallerTest(unittest.TestCase):
+    def test_nothing_happens_without_confirmation(self):
+        with (
+            mock.patch("pcdeck.installer._message", return_value=7) as message,
+            mock.patch("pcdeck.installer.install") as install,
+        ):
+            installer.ask_and_install()
+        message.assert_called_once()
+        install.assert_not_called()
+
+    def test_update_keeps_autostart_choice(self):
+        for installed, enabled, expected in ((False, False, True), (True, False, False)):
+            with (
+                self.subTest(installed=installed),
+                mock.patch("pcdeck.installer.EXECUTABLE") as executable,
+                mock.patch("pcdeck.installer._message", return_value=6),
+                mock.patch("pcdeck.installer.autostart_enabled", return_value=enabled),
+                mock.patch("pcdeck.installer.install") as install,
+            ):
+                executable.exists.return_value = installed
+                installer.ask_and_install()
+                self.assertEqual(install.call_args.kwargs["autostart"], expected)
 
 
 if __name__ == "__main__":
