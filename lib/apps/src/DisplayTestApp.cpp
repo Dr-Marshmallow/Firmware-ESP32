@@ -1,6 +1,9 @@
 #include "DisplayTestApp.h"
 
-void DisplayTestApp::onStart(lv_obj_t* parent) {
+void DisplayTestApp::onStart(lv_obj_t* container) {
+    lv_obj_t* parent = lv_obj_create(container);
+    lv_obj_remove_style_all(parent);
+    lv_obj_set_size(parent, lv_pct(100), lv_pct(100));
     lv_obj_set_scrollable(parent, false);
     lv_obj_set_clickable(parent, true);
     lv_obj_add_event_cb(parent, onPressing, LV_EVENT_PRESSING, this);

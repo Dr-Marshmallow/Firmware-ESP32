@@ -1,6 +1,8 @@
 #pragma once
 
 #include <Preferences.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
 
 #include "Display.h"
 #include "Hal.h"
@@ -19,8 +21,13 @@ public:
     SystemStatus systemStatus() override;
     int32_t loadInt(const char* key, int32_t fallback) override;
     void saveInt(const char* key, int32_t value) override;
+    int touches(TouchPoint (&points)[2]) override;
+    void runInBackground(std::function<void()> job) override;
+    const char* openSdCard() override;
+    void closeSdCard() override;
 
 private:
     Display& display_;
     Preferences preferences_;
+    QueueHandle_t jobs_ = nullptr;  ///< Creata al primo lavoro in sottofondo.
 };

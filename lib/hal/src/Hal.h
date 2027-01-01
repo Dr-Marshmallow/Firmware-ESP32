@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 
 #include "TouchCorrection.h"
 
@@ -16,6 +17,11 @@ struct SystemStatus {
     uint32_t psramTotalBytes;
     uint32_t batteryMillivolts;
     uint32_t uptimeSeconds;
+};
+
+/// Punto toccato, in pixel dello schermo.
+struct TouchPoint {
+    int x, y;
 };
 
 /**
@@ -38,6 +44,10 @@ public:
     /// Applica una correzione ai punti toccati da qui in poi.
     virtual void setTouchCorrection(const TouchCorrection& correction) = 0;
 
+    /// Dita appoggiate all'ultima lettura del touch, al massimo due. LVGL ne gestisce una
+    /// sola: questa funzione serve ai gesti con due dita, dentro gli eventi di pressione.
+    virtual int touches(TouchPoint (&points)[2]) = 0;
+
     virtual SystemStatus systemStatus() = 0;
 
     /// Legge un valore dalla memoria permanente, o `fallback` se non esiste.
@@ -45,4 +55,15 @@ public:
 
     /// Salva un valore nella memoria permanente. `key` ha al massimo 15 caratteri.
     virtual void saveInt(const char* key, int32_t value) = 0;
+
+    /// Esegue un lavoro lungo senza bloccare l'interfaccia. I lavori si eseguono uno alla
+    /// volta, in ordine, e non devono chiamare LVGL né usare oggetti che possono sparire.
+    virtual void runInBackground(std::function<void()> job) = 0;
+
+    /// Apre la scheda SD, richiudendola se era già aperta. Restituisce la cartella da cui
+    /// leggere i file, o nullptr se non c'è. Va chiamata solo da runInBackground().
+    virtual const char* openSdCard() = 0;
+
+    /// Chiude la scheda SD. Va chiamata solo da runInBackground().
+    virtual void closeSdCard() = 0;
 };

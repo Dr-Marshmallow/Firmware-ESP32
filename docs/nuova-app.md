@@ -59,7 +59,8 @@ Il test `test_ui` apre e chiude da solo ogni app registrata.
 ## Regole
 
 - **Non bloccare**: niente `delay()` o attese di rete in `onStart`, `onTick` e `onStop`. Un
-  lavoro lungo va in un task FreeRTOS, che non deve chiamare LVGL.
+  lavoro lungo va in `Hal::runInBackground()`: non deve chiamare LVGL e può finire dopo la
+  chiusura dell'app, quindi i suoi dati vanno condivisi con `shared_ptr`, come in `SdCardApp`.
 - **Usa i servizi di `AppContext`**, non i driver: l'app resta provabile sul PC. Se manca
   una funzione hardware, aggiungila a `Hal`, a `DeviceHal` e a `FakeHal`.
 - L'app esiste solo mentre è aperta. Ciò che deve continuare a funzionare in sottofondo è

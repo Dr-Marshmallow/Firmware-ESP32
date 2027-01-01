@@ -7,7 +7,13 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ### Aggiunto
 
+- **SD card**: nuova sezione per sfogliare le foto JPG e PNG della scheda SD e ingrandirle con due
+  dita o con un doppio tocco.
 - Licenza MIT, valida anche per le versioni precedenti, ed elenco dei componenti di terze parti.
+
+### Modificato
+
+- **Test schermo** si trova ora nelle **Impostazioni**.
 
 ## [0.2.0] - 2027-01-01
 

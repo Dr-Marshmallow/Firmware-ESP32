@@ -1,10 +1,32 @@
 #include "DeviceHal.h"
 
 #include <Arduino.h>
+#include <SD_MMC.h>
+
+#include <memory>
+#include <utility>
 
 #include "LvglPort.h"
 #include "Pins.h"
 #include "UsbChannel.h"
+
+namespace {
+constexpr char kSdRoot[] = "/sdcard";
+constexpr uint32_t kJobStackBytes = 12 * 1024;  // FatFs tiene sullo stack i nomi lunghi.
+constexpr size_t kMaxJobs = 16;
+
+/// Esegue i lavori nell'ordine di arrivo, sul core che non disegna l'interfaccia.
+void runJobs(void* queue) {
+    for (;;) {
+        std::function<void()>* next = nullptr;
+        if (xQueueReceive(static_cast<QueueHandle_t>(queue), &next, portMAX_DELAY) != pdTRUE) {
+            continue;
+        }
+        const std::unique_ptr<std::function<void()>> job(next);
+        (*job)();
+    }
+}
+}  // namespace
 
 bool DeviceHal::begin() { return preferences_.begin("firmware", false); }
 
@@ -44,3 +66,26 @@ void DeviceHal::saveInt(const char* key, int32_t value) {
         usbSerial.printf("[hal] salvataggio di '%s' non riuscito\n", key);
     }
 }
+
+int DeviceHal::touches(TouchPoint (&points)[2]) { return lvglPortTouches(points); }
+
+void DeviceHal::runInBackground(std::function<void()> job) {
+    if (!jobs_) {
+        jobs_ = xQueueCreate(kMaxJobs, sizeof(std::function<void()>*));
+        xTaskCreatePinnedToCore(runJobs, "jobs", kJobStackBytes, jobs_, 1, nullptr, 0);
+    }
+    auto* queued = new std::function<void()>(std::move(job));
+    xQueueSend(jobs_, &queued, portMAX_DELAY);
+}
+
+const char* DeviceHal::openSdCard() {
+    closeSdCard();
+    SD_MMC.setPins(pins::kSdClk, pins::kSdCmd, pins::kSdD0, pins::kSdD1, pins::kSdD2, pins::kSdD3);
+    // Mai formattare. Se alla velocità massima non risponde, si riprova con quella normale.
+    for (const int frequency : {SDMMC_FREQ_HIGHSPEED, SDMMC_FREQ_DEFAULT}) {
+        if (SD_MMC.begin(kSdRoot, false, false, frequency)) return kSdRoot;
+    }
+    return nullptr;
+}
+
+void DeviceHal::closeSdCard() { SD_MMC.end(); }

@@ -11,9 +11,9 @@ richiede solo una classe e una riga nel registro.
 | **PC Deck** | Uso di CPU, GPU e RAM, temperature, volume, luminosità e riproduzione multimediale, avvio di applicazioni, limiti di Claude |
 | **Screen saver** | Acquario tropicale, caminetto e Game of Life a tutto schermo |
 | **Giochi** | Tetris, Prato fiorito e Blackjack |
-| **Impostazioni** | Luminosità e orientamento del display della scheda, calibrazione del tocco |
+| **Impostazioni** | Luminosità e orientamento del display della scheda, calibrazione e prova del tocco |
 | **Sistema** | Versione del firmware, memoria, batteria |
-| **Test schermo** | Verifica di colori e tocco |
+| **SD card** | Foto della scheda SD, da sfogliare e ingrandire con il tocco |
 
 ### Girare lo schermo
 
@@ -26,6 +26,26 @@ Se devi premere più in alto o di lato rispetto a un elemento, apri **Impostazio
 tocco** e tocca i quattro mirini come fai di solito. Basta una volta per tutti gli orientamenti;
 se in uno il tocco resta impreciso, ripeti la calibrazione con quell'orientamento. Senza tocchi
 per 20 secondi si annulla.
+
+## Vedere le foto
+
+Inserisci una scheda microSD e apri **SD card**. Le foto si cercano anche nelle sottocartelle.
+
+| Gesto | Effetto |
+|---|---|
+| Trascina di lato | Foto successiva o precedente |
+| Allarga o avvicina due dita | Ingrandisce o rimpicciolisce |
+| Doppio tocco | Ingrandisce in quel punto, o torna alla foto intera |
+| Trascina una foto ingrandita | La sposta |
+| Tocca una volta | Mostra o nasconde il nome |
+
+- La scheda SD deve essere in **FAT32**. Quelle oltre 32 GB sono di solito in exFAT, che non viene
+  letto.
+- Si aprono **JPG** e **PNG** non interlacciate, queste ultime larghe fino a 4096 pixel. Le foto
+  HEIC degli iPhone vanno prima convertite.
+- Le foto grandi vengono ridotte durante la lettura a circa 2 megapixel. I JPG progressivi, comuni
+  tra le immagini scaricate dal web, si vedono a un ottavo della risoluzione.
+- Il firmware legge la scheda e non la modifica.
 
 ## Collegare un PC
 
@@ -61,9 +81,13 @@ Le immagini sono disegnate dal codice del firmware durante i test sul PC, con da
 |:---:|:---:|:---:|
 | <img src="docs/images/tetris.png" width="180" alt="Campo di gioco, punteggio e pulsanti"> | <img src="docs/images/prato-fiorito.png" width="180" alt="Prato con numeri e una bandierina"> | <img src="docs/images/blackjack.png" width="180" alt="Carte del banco e del giocatore"> |
 
-| Impostazioni | Sistema | Test schermo |
+| SD card | SD card: foto ingrandita |
+|:---:|:---:|
+| <img src="docs/images/sd-card.png" width="180" alt="Foto intera con posizione e nome"> | <img src="docs/images/sd-card-ingrandita.png" width="180" alt="Dettaglio della stessa foto"> |
+
+| Impostazioni | Impostazioni: test schermo | Sistema |
 |:---:|:---:|:---:|
-| <img src="docs/images/impostazioni.png" width="180" alt="Luminosità, quattro orientamenti e calibrazione del tocco"> | <img src="docs/images/sistema.png" width="180" alt="Versione, memoria e batteria"> | <img src="docs/images/test-schermo.png" width="180" alt="Colori e angoli da toccare"> |
+| <img src="docs/images/impostazioni.png" width="180" alt="Luminosità, quattro orientamenti, calibrazione e test dello schermo"> | <img src="docs/images/test-schermo.png" width="180" alt="Colori e angoli da toccare"> | <img src="docs/images/sistema.png" width="180" alt="Versione, memoria e batteria"> |
 
 In orizzontale le schermate si adattano alla larghezza:
 
@@ -140,6 +164,7 @@ lib/apps/          applicazioni e loro registro
 lib/games/         regole dei giochi, senza grafica
 lib/ui/            schermata principale, cornice comune e font
 lib/screensavers/  screen saver e loro grafica
+lib/photos/        ricerca, lettura e ingrandimento delle foto
 lib/hal/           interfaccia verso l'hardware e impostazioni
 lib/pc_link/       collegamento con il PC
 companion/         programma per Windows

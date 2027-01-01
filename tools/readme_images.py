@@ -25,6 +25,8 @@ IMAGES = {
     "tetris": "tetris",
     "minesweeper": "prato-fiorito",
     "blackjack": "blackjack",
+    "sd-card": "sd-card",
+    "sd-card-zoom": "sd-card-ingrandita",
     "settings": "impostazioni",
     "system-info": "sistema",
     "display-test": "test-schermo",

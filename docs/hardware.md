@@ -20,7 +20,7 @@ Le altre schede "CYD" hanno piedinature diverse, anche a parità di dimensioni.
 | Tasto BOOT | 0 |
 | Connettore di espansione | 2, 3, 14, 21 |
 
-Il firmware usa per ora display, touch e tensione della batteria. I pin già in uso sono in
+Il firmware usa per ora display, touch, microSD e tensione della batteria. I pin già in uso sono in
 `src/board/Pins.h`.
 
 Note:
@@ -34,6 +34,8 @@ Note:
 - Il punto letto può essere spostato rispetto a quello che si vuole toccare. Lo corregge la
   calibrazione nelle Impostazioni (`TouchCorrection`), salvata nella memoria permanente; i valori
   compaiono nel log con il prefisso `[touch]`.
+- Il touch riconosce due dita. `Hal::touches()` le restituisce entrambe, LVGL ne usa una sola.
+- La microSD usa il bus a 4 bit. Arduino legge FAT16 e FAT32, non exFAT.
 - La USB è quella integrata nell'ESP32-S3: non servono driver su Windows 10 e 11.
 
 ## USB

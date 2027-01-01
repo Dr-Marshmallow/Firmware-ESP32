@@ -8,6 +8,8 @@
 
 namespace {
 TouchCorrection touchCorrection;
+TouchPoint touches[2];
+int touchCount = 0;
 
 constexpr size_t kBufferLines = 40;
 constexpr size_t kBufferBytes = Display::kWidth * kBufferLines * sizeof(uint16_t);
@@ -25,14 +27,15 @@ void flush(lv_display_t* lvDisplay, const lv_area_t* area, uint8_t* pixels) {
 
 void readTouch(lv_indev_t* indev, lv_indev_data_t* data) {
     auto* display = static_cast<Display*>(lv_indev_get_user_data(indev));
-    int32_t x = 0;
-    int32_t y = 0;
-    if (display->getTouch(&x, &y)) {
-        int px = x;
-        int py = y;
-        touchCorrection.apply(px, py, display->width(), display->height());
-        data->point.x = px;
-        data->point.y = py;
+    lgfx::touch_point_t points[2];
+    touchCount = display->getTouch(points, 2);
+    for (int i = 0; i < touchCount; ++i) {
+        touches[i] = {points[i].x, points[i].y};
+        touchCorrection.apply(touches[i].x, touches[i].y, display->width(), display->height());
+    }
+    if (touchCount > 0) {
+        data->point.x = touches[0].x;
+        data->point.y = touches[0].y;
         data->state = LV_INDEV_STATE_PRESSED;
     } else {
         data->state = LV_INDEV_STATE_RELEASED;
@@ -46,6 +49,12 @@ void log(lv_log_level_t, const char* message) { usbSerial.print(message); }
 
 void lvglPortSetTouchCorrection(const TouchCorrection& correction) {
     touchCorrection = correction;
+}
+
+int lvglPortTouches(TouchPoint (&points)[2]) {
+    points[0] = touches[0];
+    points[1] = touches[1];
+    return touchCount;
 }
 
 void lvglPortRotate(Display& display, uint8_t quarterTurns) {

@@ -1,5 +1,6 @@
 #include "SettingsApp.h"
 
+#include "DisplayTestApp.h"
 #include "UiLayout.h"
 
 namespace {
@@ -58,6 +59,12 @@ lv_obj_t* createTarget(lv_obj_t* parent) {
 }  // namespace
 
 void SettingsApp::onStart(lv_obj_t* parent) {
+    parent_ = parent;
+    showSettings();
+}
+
+void SettingsApp::showSettings() {
+    lv_obj_t* parent = parent_;
     const bool landscape = ui::isLandscape();
     lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_style_pad_gap(parent, 10, 0);
@@ -91,14 +98,25 @@ void SettingsApp::onStart(lv_obj_t* parent) {
     }
     showRotation();
 
-    lv_obj_t* calibrate = createButton(touch, "Calibra il tocco", lv_pct(100), 40);
+    const int32_t width = landscape ? 145 : 106;
+    lv_obj_t* calibrate = createButton(touch, "Calibra il tocco", width, 40);
     lv_obj_add_event_cb(calibrate, onCalibrateClicked, LV_EVENT_CLICKED, this);
+    lv_obj_t* test = createButton(touch, "Test schermo", width, 40);
+    lv_obj_add_event_cb(test, onTestClicked, LV_EVENT_CLICKED, this);
     result_ = lv_label_create(touch);
     lv_obj_set_width(result_, lv_pct(100));
     lv_label_set_text(result_, "");
 }
 
 void SettingsApp::onTick(uint32_t) {
+    if (openTest_) {
+        // Le impostazioni non si possono eliminare mentre LVGL ne gestisce ancora il tocco.
+        openTest_ = false;
+        lv_obj_clean(parent_);
+        lv_obj_set_layout(parent_, LV_LAYOUT_NONE);
+        test_ = std::make_unique<DisplayTestApp>(context_);
+        test_->onStart(parent_);
+    }
     if (calibration_ && lv_tick_get() - lastTouchMs_ >= kGiveUpMs) {
         settings_.restoreTouchCorrection();
         endCalibration("Calibrazione annullata.");
@@ -109,6 +127,14 @@ void SettingsApp::onStop() {
     if (calibration_) settings_.restoreTouchCorrection();
     // Si salva una volta sola all'uscita, non a ogni movimento del cursore.
     settings_.saveBrightness();
+}
+
+bool SettingsApp::onBack() {
+    if (!test_) return false;
+    lv_obj_clean(parent_);
+    test_.reset();
+    showSettings();
+    return true;
 }
 
 void SettingsApp::showBrightness() {
@@ -183,6 +209,10 @@ void SettingsApp::onRotationClicked(lv_event_t* event) {
 
 void SettingsApp::onCalibrateClicked(lv_event_t* event) {
     static_cast<SettingsApp*>(lv_event_get_user_data(event))->startCalibration();
+}
+
+void SettingsApp::onTestClicked(lv_event_t* event) {
+    static_cast<SettingsApp*>(lv_event_get_user_data(event))->openTest_ = true;
 }
 
 void SettingsApp::onTouched(lv_event_t* event) {

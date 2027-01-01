@@ -29,6 +29,15 @@ public:
         ++saves;
     }
 
+    int touches(TouchPoint (&)[2]) override { return 0; }
+
+    /// Il lavoro è già finito al ritorno: i test non devono aspettare.
+    void runInBackground(std::function<void()> job) override { job(); }
+
+    const char* openSdCard() override { return sdCard; }
+    void closeSdCard() override {}
+
+    const char* sdCard = nullptr;  ///< Cartella usata come scheda SD.
     std::map<std::string, int32_t> stored;
     int brightness = -1;
     int rotation = -1;

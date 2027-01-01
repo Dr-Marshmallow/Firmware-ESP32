@@ -20,6 +20,14 @@ constexpr int8_t kI2cSda = 16;
 constexpr int8_t kI2cScl = 15;
 constexpr int8_t kTouchReset = 18;
 
+// Scheda microSD (SDMMC a 4 bit).
+constexpr int8_t kSdClk = 38;
+constexpr int8_t kSdCmd = 40;
+constexpr int8_t kSdD0 = 39;
+constexpr int8_t kSdD1 = 41;
+constexpr int8_t kSdD2 = 48;
+constexpr int8_t kSdD3 = 47;
+
 // Tensione della batteria, dimezzata da un partitore.
 constexpr uint8_t kBatteryAdc = 9;
 }  // namespace pins

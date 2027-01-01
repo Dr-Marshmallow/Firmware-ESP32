@@ -25,6 +25,7 @@ int screenHeight() { return lv_display_get_vertical_resolution(lv_display_get_de
 uint32_t now = 0;
 lv_point_t finger = {0, 0};
 bool pressed = false;
+int spread = 0;  // Distanza del secondo dito dal primo, 0 se non c'è.
 lv_point_t touchError = {0, 0};  // Errore simulato del pannello touch.
 
 /// Come la scheda, ruotando adatta le dimensioni dell'interfaccia.
@@ -35,6 +36,13 @@ public:
         const bool landscape = quarterTurns & 1;
         lv_display_set_resolution(lv_display_get_default(), landscape ? 320 : 240,
                                   landscape ? 240 : 320);
+    }
+
+    int touches(TouchPoint (&points)[2]) override {
+        points[0] = {finger.x, finger.y};
+        points[1] = {finger.x + spread, finger.y};
+        if (!pressed) return 0;
+        return spread ? 2 : 1;
     }
 };
 
@@ -339,10 +347,12 @@ void test_calibration_fixes_a_shifted_touch() {
     TEST_ASSERT_NOT_EQUAL(0, hal.stored[key]);
     tapBack();
 
+    tapLabel("Impostazioni");
     tapLabel("Test schermo");
     touch(60, 200);
     TEST_ASSERT_NOT_NULL(findLabel("x: 60  y: 200"));
     release();
+    tapBack();
     tapBack();
 
     // Abbandonata a metà, resta quella di prima.
@@ -359,9 +369,102 @@ void test_calibration_fixes_a_shifted_touch() {
 }
 
 void test_display_test_shows_touch_position() {
+    tapLabel("Impostazioni");
     tapLabel("Test schermo");
+    snapshot("display-test");
     touch(60, 200);
     TEST_ASSERT_NOT_NULL(findLabel("x: 60  y: 200"));
+    release();
+    tapBack();  // Torna alle impostazioni, che funzionano ancora.
+    TEST_ASSERT_EQUAL_STRING("settings", apps.current()->id);
+    TEST_ASSERT_NULL(findLabel("Tocca gli angoli"));
+    tapLabel("Test schermo");
+    TEST_ASSERT_NOT_NULL(findLabel("Tocca gli angoli"));
+}
+
+void drag(int fromX, int toX, int y) {
+    touch(fromX, y);
+    touch((fromX + toX) / 2, y);
+    touch(toX, y);
+}
+
+/// Copia dello schermo, per capire se l'immagine è cambiata.
+std::string screenCopy() { return {reinterpret_cast<const char*>(frame), sizeof(frame)}; }
+
+void test_sd_card_browses_and_zooms_photos() {
+    hal.sdCard = nullptr;
+    tapLabel("SD card");
+    TEST_ASSERT_NOT_NULL(findLabel("Nessuna scheda SD"));
+    snapshot("sd-card-missing");
+    drag(200, 60, 150);  // Senza foto i gesti non fanno nulla.
+    release();
+    hal.sdCard = "test/data/sd";  // Inserita ad app aperta.
+    run(3500);
+    TEST_ASSERT_NOT_NULL(findLabel("1 / 3   IMG_0001.jpg"));
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(findLabel("Caricamento")));
+    snapshot("sd-card");
+
+    drag(200, 60, 150);
+    snapshot("sd-card-drag");
+    release();
+    TEST_ASSERT_NOT_NULL(findLabel("2 / 3"));
+    snapshot("sd-card-portrait-photo");
+    drag(60, 200, 150);
+    release();
+    TEST_ASSERT_NOT_NULL(findLabel("1 / 3"));
+    drag(60, 200, 150);  // È già la prima.
+    release();
+    TEST_ASSERT_NOT_NULL(findLabel("1 / 3"));
+
+    // Due dita che si allontanano ingrandiscono, senza cambiare foto.
+    const std::string whole = screenCopy();
+    spread = 40;
+    touch(155, 140);
+    spread = 80;
+    touch(135, 140);
+    spread = 120;
+    touch(115, 140);
+    release();
+    spread = 0;
+    const std::string zoomed = screenCopy();
+    TEST_ASSERT_TRUE(whole != zoomed);
+    snapshot("sd-card-zoom");
+    drag(200, 60, 150);  // Ingrandita, si sposta invece di cambiare.
+    release();
+    TEST_ASSERT_NOT_NULL(findLabel("1 / 3"));
+    TEST_ASSERT_TRUE(zoomed != screenCopy());
+    spread = 180;
+    touch(30, 150);
+    spread = 30;
+    touch(105, 150);
+    release();
+    spread = 0;
+    TEST_ASSERT_TRUE(whole == screenCopy());
+
+    // Il doppio tocco ingrandisce e poi torna alla foto intera.
+    lv_obj_t* caption = findLabel("1 / 3");
+    for (const bool large : {true, false}) {
+        for (int i = 0; i < 2; ++i) {
+            touch(120, 150);
+            pressed = false;
+            run(100);
+        }
+        TEST_ASSERT_EQUAL(large, whole != screenCopy());
+        TEST_ASSERT_FALSE(lv_obj_is_hidden(caption));
+        run(600);
+    }
+    tap(120, 150);
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(caption));
+
+    // Tolta la scheda, la foto successiva non si apre e si torna ad aspettarla.
+    hal.sdCard = "test/data/missing";
+    tapBack();
+    tapLabel("SD card");
+    TEST_ASSERT_NOT_NULL(findLabel("Nessuna scheda SD"));
+    hal.sdCard = "lib/hal";
+    run(3500);
+    TEST_ASSERT_NOT_NULL(findLabel("Nessuna foto"));
+    hal.sdCard = nullptr;
 }
 
 void test_screen_savers_fill_the_screen_until_touched() {
@@ -509,6 +612,7 @@ void runAll() {
     RUN_TEST(test_every_orientation_can_be_chosen_directly);
     RUN_TEST(test_calibration_fixes_a_shifted_touch);
     RUN_TEST(test_display_test_shows_touch_position);
+    RUN_TEST(test_sd_card_browses_and_zooms_photos);
     RUN_TEST(test_screen_savers_fill_the_screen_until_touched);
     RUN_TEST(test_app_can_close_while_a_screen_saver_runs);
     RUN_TEST(test_tetris_plays_and_remembers_the_best_score);
