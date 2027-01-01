@@ -132,12 +132,13 @@ int drawJpeg(JPEGDRAW* block) {
     return !target->cancelled();
 }
 
-PhotoError decodeJpeg(std::FILE* file, int32_t size, Photo& photo,
-                      const std::atomic<bool>& cancelled) {
+/// `open` riceve il decodificatore e gli indica da dove leggere.
+template <typename Open>
+PhotoError decodeJpeg(Open open, Photo& photo, const std::atomic<bool>& cancelled) {
     Workspace<JPEGDEC> workspace;
     JPEGDEC* jpeg = workspace.decoder;
     if (!jpeg) return PhotoError::TooLarge;
-    if (!jpeg->open(file, size, nullptr, readFile<JPEGFILE>, seekFile<JPEGFILE>, drawJpeg)) {
+    if (!open(*jpeg)) {
         return jpeg->getLastError() == JPEG_UNSUPPORTED_FEATURE ? PhotoError::Unsupported
                                                                 : PhotoError::Unreadable;
     }
@@ -262,6 +263,15 @@ PhotoError decodePng(std::FILE* file, int32_t size, Photo& photo,
     if (cancelled) return PhotoError::Cancelled;
     return result == PNG_SUCCESS ? PhotoError::None : PhotoError::Unreadable;
 }
+
+PhotoError finish(PhotoError error, Photo& photo) {
+    if (error == PhotoError::None) {
+        photo.buildLevels();
+    } else {
+        photo.levels.clear();
+    }
+    return error;
+}
 }  // namespace
 
 PhotoError decodePhoto(const char* path, Photo& photo, const std::atomic<bool>& cancelled) {
@@ -281,14 +291,25 @@ PhotoError decodePhoto(const char* path, Photo& photo, const std::atomic<bool>& 
     // Conta il contenuto: l'estensione può essere sbagliata.
     PhotoError error = PhotoError::Unsupported;
     if (signature[0] == 0xFF && signature[1] == 0xD8) {
-        error = decodeJpeg(file.get(), static_cast<int32_t>(size), photo, cancelled);
+        error = decodeJpeg(
+            [&](JPEGDEC& jpeg) {
+                return jpeg.open(file.get(), static_cast<int32_t>(size), nullptr,
+                                 readFile<JPEGFILE>, seekFile<JPEGFILE>, drawJpeg);
+            },
+            photo, cancelled);
     } else if (std::memcmp(signature, "\x89PNG", 4) == 0) {
         error = decodePng(file.get(), static_cast<int32_t>(size), photo, cancelled);
     }
-    if (error == PhotoError::None) {
-        photo.buildLevels();
-    } else {
-        photo.levels.clear();
-    }
-    return error;
+    return finish(error, photo);
+}
+
+PhotoError decodePhoto(const uint8_t* data, size_t size, Photo& photo) {
+    static const std::atomic<bool> kNeverCancelled{false};
+    return finish(decodeJpeg(
+                      [&](JPEGDEC& jpeg) {
+                          return jpeg.openRAM(const_cast<uint8_t*>(data), static_cast<int>(size),
+                                              drawJpeg);
+                      },
+                      photo, kNeverCancelled),
+                  photo);
 }

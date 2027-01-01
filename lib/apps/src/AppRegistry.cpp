@@ -2,6 +2,7 @@
 
 #include <lvgl.h>
 
+#include "CameraApp.h"
 #include "GamesApp.h"
 #include "LedApp.h"
 #include "PcDeckApp.h"
@@ -17,5 +18,6 @@ const AppDescriptor kApps[] = {
     {"settings", "Impostazioni", LV_SYMBOL_SETTINGS, makeApp<SettingsApp>},
     {"led", "LED", LV_SYMBOL_TINT, makeApp<LedApp>},
     {"sd-card", "SD card", LV_SYMBOL_SD_CARD, makeApp<SdCardApp>},
+    {"camera", "Fotocamera", LV_SYMBOL_EYE_OPEN, makeApp<CameraApp>},
 };
 const size_t kAppCount = sizeof(kApps) / sizeof(kApps[0]);

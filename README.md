@@ -14,6 +14,7 @@ richiede solo una classe e una riga nel registro.
 | **Impostazioni** | Luminosità e orientamento del display della scheda, calibrazione del tocco, test dello schermo, versione del firmware, memoria e batteria |
 | **LED** | Colore e intensità del LED RGB della scheda |
 | **SD card** | Foto della scheda SD, da sfogliare e ingrandire con il tocco |
+| **Fotocamera** | Scatta foto con la webcam del PC e le salva nella scheda SD |
 
 ### Girare lo schermo
 
@@ -51,7 +52,17 @@ Inserisci una scheda microSD e apri **SD card**. Le foto si cercano anche nelle 
   HEIC degli iPhone vanno prima convertite.
 - Le foto grandi vengono ridotte durante la lettura a circa 2 megapixel. I JPG progressivi, comuni
   tra le immagini scaricate dal web, si vedono a un ottavo della risoluzione.
-- Il firmware legge la scheda e non la modifica.
+- **SD card** legge la scheda e non la modifica. Solo **Fotocamera** aggiunge file.
+
+## Scattare foto
+
+**Fotocamera** mostra l'anteprima della webcam del PC: il pulsante rotondo scatta, e la foto finisce
+nella cartella `Fotocamera` della scheda SD, con data e ora come nome. La ritrovi in **SD card**.
+
+- Servono la scheda collegata al PC, PC Deck 0.6.0 o successivo e una microSD in FAT32.
+- La webcam si accende quando apri la sezione e si spegne quando esci, o se la scheda si scollega.
+- Le foto sono JPG fino a 1920×1080, secondo la webcam. Sul PC non ne resta nessuna copia.
+- Se l'anteprima è nera, controlla lo sportellino o il tasto che copre la webcam.
 
 ## Collegare un PC
 
@@ -102,9 +113,9 @@ Le immagini sono disegnate dal codice del firmware durante i test sul PC, con da
 |:---:|:---:|:---:|
 | <img src="docs/images/tetris.png" width="180" alt="Campo di gioco, punteggio e pulsanti"> | <img src="docs/images/prato-fiorito.png" width="180" alt="Prato con numeri e una bandierina"> | <img src="docs/images/blackjack.png" width="180" alt="Carte del banco e del giocatore"> |
 
-| SD card | SD card: foto ingrandita |
-|:---:|:---:|
-| <img src="docs/images/sd-card.png" width="180" alt="Foto intera con posizione e nome"> | <img src="docs/images/sd-card-ingrandita.png" width="180" alt="Dettaglio della stessa foto"> |
+| SD card | SD card: foto ingrandita | Fotocamera |
+|:---:|:---:|:---:|
+| <img src="docs/images/sd-card.png" width="180" alt="Foto intera con posizione e nome"> | <img src="docs/images/sd-card-ingrandita.png" width="180" alt="Dettaglio della stessa foto"> | <img src="docs/images/fotocamera.png" width="180" alt="Anteprima, esito dell'ultimo scatto e pulsante rotondo"> |
 
 | LED | Impostazioni | Test schermo | Sistema |
 |:---:|:---:|:---:|:---:|
@@ -185,7 +196,7 @@ lib/apps/          applicazioni e loro registro
 lib/games/         regole dei giochi, senza grafica
 lib/ui/            schermata principale, cornice comune e font
 lib/screensavers/  screen saver e loro grafica
-lib/photos/        ricerca, lettura e ingrandimento delle foto
+lib/photos/        ricerca, lettura, ingrandimento e salvataggio delle foto
 lib/hal/           interfaccia verso l'hardware e impostazioni
 lib/pc_link/       collegamento con il PC
 companion/         programma per Windows

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "../support/FakeChannel.h"
+#include "../support/ImageMessages.h"
 #include "PcLink.h"
 #include "Trackpad.h"
 
@@ -312,6 +313,49 @@ void test_trackpad_smooths_a_slow_touch_panel() {
     TEST_ASSERT_LESS_THAN(4 * *low, *high);
 }
 
+void test_images_arrive_in_pieces() {
+    Fixture f;
+    f.receive(kState, 1000);
+    f.channel.sent.clear();
+    std::string data;
+    for (int i = 0; i < 10001; ++i) data += static_cast<char>(i * 7 + i / 256);
+    const std::vector<std::string> messages = imageMessages(3, data, "2027-01-01 10.00.00");
+    size_t confirms = 0;
+    for (size_t i = 0; i < messages.size(); ++i) {
+        f.receive(messages[i].c_str(), 1000);
+        if (i == 4) f.receive(messages[2].c_str(), 1000);  // Ripetuto: si ignora.
+        confirms += f.channel.sent.empty() ? 0 : 1;
+        if (i == 4) TEST_ASSERT_EQUAL_STRING("{\"t\":\"got\",\"id\":3,\"v\":2880}\n", f.channel.sent.c_str());
+        if (i + 1 < messages.size()) {
+            TEST_ASSERT_TRUE(f.channel.sent.size() < 80);
+            f.channel.sent.clear();
+        }
+    }
+    TEST_ASSERT_EQUAL(4, confirms);
+    TEST_ASSERT_EQUAL_STRING("{\"t\":\"got\",\"id\":3,\"v\":10001}\n", f.channel.sent.c_str());
+    TEST_ASSERT_NULL(f.link.takePreview().get());
+    const std::unique_ptr<PcImage> photo = f.link.takePhoto();
+    TEST_ASSERT_NOT_NULL(photo.get());
+    TEST_ASSERT_EQUAL_STRING("2027-01-01 10.00.00", photo->name.c_str());
+    TEST_ASSERT_TRUE(data == std::string(reinterpret_cast<char*>(photo->data.get()), photo->size));
+    TEST_ASSERT_NULL(f.link.takePhoto().get());
+}
+
+void test_incomplete_or_absurd_images_are_dropped() {
+    Fixture f;
+    f.receive(kState, 1000);
+    const std::vector<std::string> messages = imageMessages(1, std::string(2000, 'x'));
+    f.receive(messages[0].c_str(), 1000);
+    f.receive(messages[2].c_str(), 1000);  // Manca il primo pezzo.
+    TEST_ASSERT_NULL(f.link.takePreview().get());
+    f.receive("{\"t\":\"image\",\"id\":2,\"size\":99000000}\n", 1000);
+    f.receive("{\"t\":\"data\",\"id\":2,\"at\":0,\"v\":\"AAAA\"}\n", 1000);
+    f.receive("{\"t\":\"image\",\"id\":3,\"size\":2}\n", 1000);
+    f.receive("{\"t\":\"data\",\"id\":3,\"at\":0,\"v\":\"AAAA\"}\n", 1000);  // Più del previsto.
+    f.receive("{\"t\":\"data\",\"id\":3,\"at\":0,\"v\":\"%%%%\"}\n", 1000);
+    TEST_ASSERT_NULL(f.link.takePreview().get());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_says_hello_until_the_pc_answers);
@@ -329,5 +373,7 @@ int main() {
     RUN_TEST(test_trackpad_scrolls_with_close_fingers);
     RUN_TEST(test_trackpad_smooths_a_slow_touch_panel);
     RUN_TEST(test_trackpad_moves_faster_with_speed_and_scrolls);
+    RUN_TEST(test_images_arrive_in_pieces);
+    RUN_TEST(test_incomplete_or_absurd_images_are_dropped);
     return UNITY_END();
 }

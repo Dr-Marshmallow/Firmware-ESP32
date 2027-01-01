@@ -23,6 +23,9 @@ public:
 
     void receive(const std::string& text) { input_.insert(input_.end(), text.begin(), text.end()); }
 
+    /// Ci sono dati ricevuti e non ancora letti.
+    bool pending() const { return !input_.empty(); }
+
     std::string sent;
     bool full = false;  ///< Il PC non legge: non si può inviare nulla.
 

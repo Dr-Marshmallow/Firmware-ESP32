@@ -3,8 +3,9 @@
 USBCDC usbSerial;
 
 void UsbChannel::begin() {
-    // Contiene la riga più lunga del protocollo anche se il ciclo principale è in ritardo.
-    usbSerial.setRxBufferSize(2 * (PcLink::kMaxLine + 1));
+    // Contiene i messaggi che il PC invia senza aspettare conferma: otto righe di un'immagine,
+    // più quelle sullo stato.
+    usbSerial.setRxBufferSize(12 * (PcLink::kMaxLine + 1));
     usbSerial.begin();
     // Se il PC non legge i dati si perdono, invece di bloccare l'interfaccia.
     usbSerial.setTxTimeoutMs(0);

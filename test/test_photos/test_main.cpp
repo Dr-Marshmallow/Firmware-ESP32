@@ -5,11 +5,13 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <filesystem>
 #include <string>
 #include <vector>
 
 #include "PhotoDecoder.h"
 #include "PhotoList.h"
+#include "PhotoStore.h"
 #include "PhotoView.h"
 
 namespace {
@@ -170,6 +172,52 @@ void test_view_fits_zooms_and_stays_inside() {
     TEST_ASSERT_EQUAL('R', colorName(out[100 * kWidth + 180]));
 }
 
+std::string contents(const std::string& path) {
+    std::string data;
+    std::FILE* opened = std::fopen(path.c_str(), "rb");
+    TEST_ASSERT_NOT_NULL_MESSAGE(opened, path.c_str());
+    for (int c = std::fgetc(opened); c != EOF; c = std::fgetc(opened)) data += static_cast<char>(c);
+    std::fclose(opened);
+    return data;
+}
+
+void test_saves_photos_without_overwriting() {
+    const auto root = std::filesystem::temp_directory_path() / "pcdeck-test-foto";
+    std::filesystem::remove_all(root);
+    std::filesystem::create_directories(root);
+    const std::string base = root.string();
+    const auto save = [&](const char* name, const std::string& data) {
+        return savePhoto(base.c_str(), name, reinterpret_cast<const uint8_t*>(data.data()),
+                         data.size());
+    };
+    const std::string large(100000, 'a');
+    TEST_ASSERT_EQUAL_STRING("2027-01-01 10.00.00.jpg", save("2027-01-01 10.00.00", large).c_str());
+    TEST_ASSERT_EQUAL_STRING("2027-01-01 10.00.00 (2).jpg",
+                             save("2027-01-01 10.00.00", "b").c_str());
+    TEST_ASSERT_TRUE(large == contents(base + "/Fotocamera/2027-01-01 10.00.00.jpg"));
+    TEST_ASSERT_TRUE("b" == contents(base + "/Fotocamera/2027-01-01 10.00.00 (2).jpg"));
+    // Un nome non può uscire dalla cartella.
+    TEST_ASSERT_EQUAL_STRING("_.._x_y.jpg", save("/../x\\y", "c").c_str());
+    TEST_ASSERT_EQUAL_STRING("foto.jpg", save("", "d").c_str());
+    int files = 0;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(root)) {
+        files += entry.is_regular_file();
+    }
+    TEST_ASSERT_EQUAL(4, files);  // Nessun file provvisorio.
+    std::filesystem::remove_all(root);
+    TEST_ASSERT_EQUAL_STRING("", save("senza scheda", "e").c_str());
+}
+
+void test_decodes_from_memory() {
+    const std::string data = contents("test/data/sd/DCIM/IMG_0001.jpg");
+    Photo photo;
+    const auto* bytes = reinterpret_cast<const uint8_t*>(data.data());
+    TEST_ASSERT_TRUE(decodePhoto(bytes, data.size(), photo) == PhotoError::None);
+    TEST_ASSERT_GREATER_THAN(0, photo.width());
+    TEST_ASSERT_TRUE(decodePhoto(bytes, 20, photo) != PhotoError::None);
+    TEST_ASSERT_EQUAL(0, photo.width());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_every_camera_orientation_is_straightened);
@@ -180,5 +228,7 @@ int main() {
     RUN_TEST(test_decoding_can_be_cancelled);
     RUN_TEST(test_list_finds_photos_in_subfolders);
     RUN_TEST(test_view_fits_zooms_and_stays_inside);
+    RUN_TEST(test_saves_photos_without_overwriting);
+    RUN_TEST(test_decodes_from_memory);
     return UNITY_END();
 }

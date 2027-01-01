@@ -5,6 +5,18 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+La fotocamera richiede anche il nuovo programma per Windows: aprendo l'installer si aggiorna quello
+presente.
+
+### Aggiunto
+
+- **Fotocamera**: nuova sezione che mostra l'anteprima della webcam del PC, scatta foto e le salva
+  nella cartella `Fotocamera` della scheda SD. La webcam è accesa solo mentre la sezione è aperta.
+
+### Modificato
+
+- Le icone della schermata principale si adattano all'altezza dello schermo, per starci tutte.
+
 ## [0.5.1] - 2027-01-01
 
 Per avere la correzione basta aggiornare il programma per Windows: la scheda non cambia.

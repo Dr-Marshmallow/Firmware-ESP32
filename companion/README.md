@@ -1,6 +1,6 @@
 # PC Deck per Windows
 
-Programma che collega il PC all'app **PC Deck** della scheda, via USB. Richiede Windows 10
+Programma che collega il PC alle app **PC Deck** e **Fotocamera** della scheda, via USB. Richiede Windows 10
 o 11.
 
 ## Installazione
@@ -53,6 +53,7 @@ args = ["--new-window"]
 |---|---|---|
 | Volume | Uscita audio predefinita di Windows | |
 | Mouse | Trackpad della scheda | Non fa clic nelle finestre aperte come amministratore. Non usa la velocità del mouse scelta in Windows |
+| Webcam | Prima webcam a colori di Windows | Un altro programma che la sta usando può impedirne l'accensione. Serve il permesso in *Impostazioni > Privacy e sicurezza > Fotocamera* |
 | Riproduzione | Tasti multimediali di Windows | Risponde il programma che sta riproducendo |
 | Luminosità | WMI | Solo schermi integrati, non monitor esterni |
 | CPU e RAM | psutil | |
@@ -67,6 +68,10 @@ aperto, con *Options → Remote Web Server → Run* attivo sulla porta 8085.
 
 **Claude.** La lettura non consuma token e il programma non legge credenziali. Se il
 display segnala che l'accesso è scaduto, esegui `claude auth login`.
+
+**Webcam.** Si accende solo quando sulla scheda si apre **Fotocamera** e si spegne entro 3 secondi se
+la scheda smette di chiederla. Le immagini vanno solo alla scheda, via USB: il programma non le salva
+e non le invia altrove. Chi usa la scheda può quindi vedere ciò che vede la webcam.
 
 ## Porta USB occupata
 

@@ -6,6 +6,9 @@
 #include <cstring>
 
 namespace {
+/// Byte elaborati al massimo in una chiamata: durante una foto l'interfaccia non si ferma.
+constexpr int kMaxBytesPerUpdate = 8192;
+
 int readPercentOrUnknown(JsonVariantConst value) {
     if (!value.is<int>()) return kUnknown;
     const int number = value.as<int>();
@@ -18,7 +21,9 @@ UsageWindow readWindow(JsonVariantConst value) {
 }  // namespace
 
 void PcLink::update(uint32_t nowMs) {
-    for (int byte = channel_.read(); byte >= 0; byte = channel_.read()) {
+    for (int count = 0; count < kMaxBytesPerUpdate; ++count) {
+        const int byte = channel_.read();
+        if (byte < 0) break;
         if (byte == '\n') {
             if (!overflow_) handleLine(nowMs);
             line_.clear();
@@ -30,7 +35,12 @@ void PcLink::update(uint32_t nowMs) {
         }
     }
 
-    if (connected_ && nowMs - lastMessageMs_ >= kTimeoutMs) connected_ = false;
+    if (connected_ && nowMs - lastMessageMs_ >= kTimeoutMs) {
+        connected_ = false;
+        receiver_.reset();
+        cameraError_.clear();
+    }
+    confirmImage(nowMs);
 
     if (!connected_ && (!helloSent_ || nowMs - lastHelloMs_ >= kHelloIntervalMs)) {
         static constexpr char kHello[] = "{\"t\":\"hello\",\"v\":1}\n";
@@ -57,6 +67,7 @@ void PcLink::handleLine(uint32_t nowMs) {
         state_.brightness = readPercentOrUnknown(doc["bri"]);
         state_.mute = doc["mute"] | false;
         state_.mouse = doc["drag"] | false;
+        state_.camera = doc["camera"] | false;
         ++stateRevision_;
     } else if (std::strcmp(type, "apps") == 0) {
         apps_.clear();
@@ -73,6 +84,16 @@ void PcLink::handleLine(uint32_t nowMs) {
     } else if (std::strcmp(type, "error") == 0) {
         error_ = doc["text"] | "";
         ++errorRevision_;
+    } else if (std::strcmp(type, "camera") == 0) {
+        cameraError_ = doc["error"] | "";
+    } else if (std::strcmp(type, "image") == 0) {
+        const int id = doc["id"] | 0;
+        if (!receiver_.receiving() || id != receiver_.id()) confirmed_ = 0;
+        receiver_.begin(id, doc["size"] | size_t{0}, doc["photo"] | "");
+        confirmMs_ = nowMs;
+    } else if (std::strcmp(type, "data") == 0) {
+        receiver_.add(doc["id"] | 0, doc["at"] | size_t{0}, doc["v"] | "");
+        confirmImage(nowMs);
     } else {
         return;
     }
@@ -108,6 +129,48 @@ bool PcLink::pressMouse(MouseButton button, bool down) {
 }
 
 bool PcLink::scrollMouse(int amount) { return sendValue("scroll", amount); }
+
+void PcLink::confirmImage(uint32_t nowMs) {
+    if (!receiver_.receiving() || receiver_.received() == 0) return;
+    const bool enough =
+        receiver_.complete() || receiver_.received() - confirmed_ >= kConfirmBytes;
+    if (!enough && nowMs - confirmMs_ < kConfirmRetryMs) return;
+    char text[64];
+    const int length =
+        std::snprintf(text, sizeof(text), "{\"t\":\"got\",\"id\":%d,\"v\":%u}\n", receiver_.id(),
+                      static_cast<unsigned>(receiver_.received()));
+    // Se il canale è pieno si riprova alla prossima chiamata.
+    if (!channel_.write(text, static_cast<size_t>(length))) return;
+    confirmed_ = receiver_.received();
+    confirmMs_ = nowMs;
+    if (!receiver_.complete()) return;
+    std::unique_ptr<PcImage> image = receiver_.take();
+    (image->name.empty() ? preview_ : photo_) = std::move(image);
+}
+
+bool PcLink::requestCamera(int width, int height) {
+    char text[56];
+    return send(text, std::snprintf(text, sizeof(text),
+                                    "{\"t\":\"camera\",\"v\":true,\"w\":%d,\"h\":%d}\n", width,
+                                    height));
+}
+
+bool PcLink::stopCamera() {
+    static constexpr char kText[] = "{\"t\":\"camera\",\"v\":false}\n";
+    return send(kText, sizeof(kText) - 1);
+}
+
+bool PcLink::shoot() {
+    static constexpr char kText[] = "{\"t\":\"shoot\"}\n";
+    return send(kText, sizeof(kText) - 1);
+}
+
+void PcLink::clearImages() {
+    receiver_.reset();
+    preview_.reset();
+    photo_.reset();
+    cameraError_.clear();
+}
 
 bool PcLink::setMute(bool mute) {
     char text[40];

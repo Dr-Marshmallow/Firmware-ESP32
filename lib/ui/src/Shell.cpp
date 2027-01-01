@@ -9,7 +9,9 @@ namespace {
 constexpr int32_t kHeaderHeight = 40;
 using ui::kPadding;
 // In verticale tre righe riempiono lo schermo senza scorrere; in orizzontale due.
-constexpr int32_t kTileHeight = 80;
+/// Le icone riempiono lo schermo entro questi limiti; se sono troppe, si scorre.
+constexpr int32_t kMinTileHeight = 54;
+constexpr int32_t kMaxTileHeight = 80;
 
 /// Contenitore trasparente, senza bordi né margini.
 lv_obj_t* createPlainContainer(lv_obj_t* parent) {
@@ -87,16 +89,20 @@ void Shell::begin(const AppDescriptor* apps, size_t count, LaunchHandler onLaunc
 void Shell::fitTiles() {
     lv_obj_set_style_pad_all(grid_, ui::gridGap(), 0);
     lv_obj_set_style_pad_gap(grid_, ui::gridGap(), 0);
-    const int32_t width = ui::gridItemWidth();
-    for (uint32_t i = 0; i < lv_obj_get_child_count(grid_); ++i) {
-        lv_obj_set_width(lv_obj_get_child(grid_, static_cast<int32_t>(i)), width);
+    const auto count = static_cast<int32_t>(lv_obj_get_child_count(grid_));
+    const int32_t rows = (count + ui::gridColumns() - 1) / ui::gridColumns();
+    const int32_t height =
+        lv_display_get_vertical_resolution(lv_display_get_default()) - kHeaderHeight;
+    const int32_t tile = (height - (rows + 1) * ui::gridGap()) / LV_MAX(rows, 1);
+    for (int32_t i = 0; i < count; ++i) {
+        lv_obj_set_size(lv_obj_get_child(grid_, i), ui::gridItemWidth(),
+                        LV_CLAMP(kMinTileHeight, tile, kMaxTileHeight));
     }
 }
 
 void Shell::addTile(const AppDescriptor& app, size_t index) {
     lv_obj_t* tile = lv_button_create(grid_);
-    lv_obj_set_height(tile, kTileHeight);
-    lv_obj_set_style_pad_ver(tile, 6, 0);
+    lv_obj_set_style_pad_ver(tile, 4, 0);
     lv_obj_set_style_pad_hor(tile, 0, 0);
     lv_obj_set_style_bg_color(tile, lv_palette_darken(LV_PALETTE_BLUE_GREY, 3), 0);
     lv_obj_set_user_data(tile, reinterpret_cast<void*>(index));
@@ -105,7 +111,7 @@ void Shell::addTile(const AppDescriptor& app, size_t index) {
     lv_obj_t* icon = lv_label_create(tile);
     lv_label_set_text(icon, app.icon);
     lv_obj_set_style_text_font(icon, &lv_font_montserrat_28, 0);
-    lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, 4);
+    lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, 0);
 
     lv_obj_t* name = lv_label_create(tile);
     lv_label_set_text(name, app.name);

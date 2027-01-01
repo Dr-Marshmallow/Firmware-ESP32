@@ -35,4 +35,5 @@ Immagini, icone del programma e grafica degli screen saver sono generate dagli s
 | [psutil](https://github.com/giampaolo/psutil) | [BSD](psutil.txt) |
 | [pycaw](https://github.com/AndreMiras/pycaw) | [MIT](pycaw.txt) |
 | [pySerial](https://github.com/pyserial/pyserial) | [BSD](pyserial.txt) |
+| [PyWinRT](https://github.com/pywinrt/pywinrt) | [MIT](pywinrt.txt) |
 | [PyInstaller](https://pyinstaller.org), avvio dell'eseguibile | [GPL 2 con eccezione](PyInstaller.txt) che ammette programmi con altre licenze |

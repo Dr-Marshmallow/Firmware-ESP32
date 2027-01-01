@@ -11,9 +11,11 @@ import serial
 from serial.tools import list_ports
 
 from . import controls, gpu, launcher, protocol, temperature
+from .camera import Camera
 from .claude_usage import UsageMonitor
 from .config import ConfigError, ConfigFile
 from .controls import Brightness, Mouse, Volume
+from .transfer import Transfer
 
 log = logging.getLogger("pcdeck")
 
@@ -25,6 +27,7 @@ MOUSE_SECONDS = 0.5
 # Finché un pulsante è premuto la scheda lo ripete ogni mezzo secondo: se tace, si rilascia.
 HOLD_SECONDS = 2.0
 MOUSE_LIMIT = 2000  # Spostamento massimo di un messaggio.
+PREVIEW_LIMIT = 320  # Lato dello schermo della scheda.
 
 # Porta USB del firmware (seriale e unità con l'installer).
 USB_VID, USB_PID = 0x303A, 0x4003
@@ -111,6 +114,7 @@ class Service:
         usage,
         control: Control | None = None,
         mouse: Mouse | None = None,
+        camera: Camera | None = None,
     ):
         self._config_file = config_file
         self._volume = volume
@@ -120,6 +124,8 @@ class Service:
         self._usage = usage
         self._control = control or Control()
         self._mouse = mouse or Mouse()
+        self._camera = camera or Camera()
+        self._transfer = Transfer()
         self._mouse_used = -MOUSE_SECONDS
         self._last_state: dict | None = None
         psutil.cpu_percent()  # La prima lettura serve solo come riferimento.
@@ -162,6 +168,7 @@ class Service:
             # "mouse" vale per la versione 0.4.0 del firmware, "drag" per le successive.
             "mouse": True,
             "drag": True,
+            "camera": True,
         }
 
     def apps(self) -> dict:
@@ -189,6 +196,12 @@ class Service:
             controls.press_media_key(message["v"])
         elif kind in ("move", "button", "click", "scroll"):
             self._use_mouse(message)
+        elif kind == "camera":
+            self._use_camera(message)
+        elif kind == "shoot":
+            self._camera.shoot()
+        elif kind == "got":
+            return self._transfer.confirm(message.get("id"), message.get("v"))
         elif kind == "launch":
             return self._launch(message.get("v"))
         return []
@@ -208,6 +221,27 @@ class Service:
                 self._mouse.click(message["v"])
             elif isinstance(message.get("down"), bool):
                 self._mouse.press(message["v"], message["down"])
+
+    def _use_camera(self, message: dict) -> None:
+        if message.get("v") is not True:
+            self.stop_camera()
+            return
+        width, height = (protocol.integer(message, side, PREVIEW_LIMIT) for side in ("w", "h"))
+        if width and height and min(width, height) > 0:
+            self._camera.preview(width, height)
+
+    def stop_camera(self) -> None:
+        self._camera.stop()
+        self._transfer.cancel()
+
+    def images(self) -> list[dict]:
+        """Messaggi con le immagini della webcam: un'immagine parte quando l'altra è arrivata."""
+        messages = self._transfer.check()
+        if (error := self._camera.take_error()) is not None:
+            messages.append({"t": "camera", "error": error})
+        if not self._transfer.busy and (image := self._camera.take()):
+            messages += self._transfer.start(image)
+        return messages
 
     def release_mouse(self, silence: float = 0) -> None:
         """Rilascia i pulsanti se la scheda tace da `silence` secondi."""
@@ -271,7 +305,9 @@ class Service:
         try:
             self._exchange(port)
         finally:
-            self.release_mouse()  # Nessuno potrebbe più farlo.
+            # Nessuno potrebbe più farlo.
+            self.release_mouse()
+            self.stop_camera()
 
     def _exchange(self, port) -> None:
         claude = self.claude()
@@ -287,6 +323,7 @@ class Service:
             for message in protocol.latest(lines):
                 replies += self.handle(message)
             self.release_mouse(HOLD_SECONDS)
+            replies += self.images()
 
             now = time.monotonic()
             if now >= next_state:

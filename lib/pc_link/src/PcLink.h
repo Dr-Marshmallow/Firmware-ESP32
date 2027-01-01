@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "ImageReceiver.h"
+
 /// Canale di byte verso il PC.
 class ByteChannel {
 public:
@@ -30,6 +32,7 @@ struct PcState {
     int brightness = kUnknown;
     bool mute = false;
     bool mouse = false;  ///< Il programma sul PC è abbastanza recente per il trackpad.
+    bool camera = false;  ///< Il programma sul PC sa usare la webcam.
 };
 
 /// Tasti multimediali del PC.
@@ -60,6 +63,9 @@ public:
     static constexpr size_t kMaxApps = 12;
     static constexpr uint32_t kTimeoutMs = 5000;
     static constexpr uint32_t kHelloIntervalMs = 2000;
+    /// Le immagini si confermano ogni tanti byte; il PC ne invia il doppio senza conferma.
+    static constexpr size_t kConfirmBytes = 2880;
+    static constexpr uint32_t kConfirmRetryMs = 200;
 
     explicit PcLink(ByteChannel& channel) : channel_(channel) {}
 
@@ -93,8 +99,25 @@ public:
     /// Gira la rotellina: 120 è uno scatto, i valori positivi vanno verso l'alto.
     bool scrollMouse(int amount);
 
+    /// Accende la webcam del PC per un'anteprima che sta in queste dimensioni. Va ripetuta
+    /// ogni secondo, altrimenti il PC la spegne.
+    bool requestCamera(int width, int height);
+    bool stopCamera();
+
+    /// Scatta una foto con la webcam accesa.
+    bool shoot();
+
+    /// Ultima immagine arrivata e non ancora ritirata, o nullptr.
+    std::unique_ptr<PcImage> takePreview() { return std::move(preview_); }
+    std::unique_ptr<PcImage> takePhoto() { return std::move(photo_); }
+    void clearImages();
+
+    /// Problema della webcam, vuoto se funziona.
+    const std::string& cameraError() const { return cameraError_; }
+
 private:
     void handleLine(uint32_t nowMs);
+    void confirmImage(uint32_t nowMs);
     bool sendValue(const char* type, int value);
     bool send(const char* text, int length);
 
@@ -111,6 +134,11 @@ private:
     std::vector<std::string> apps_;
     ClaudeUsage claude_;
     std::string error_;
+    std::string cameraError_;
+    ImageReceiver receiver_;
+    std::unique_ptr<PcImage> preview_, photo_;
+    size_t confirmed_ = 0;
+    uint32_t confirmMs_ = 0;
     uint32_t stateRevision_ = 0;
     uint32_t appsRevision_ = 0;
     uint32_t claudeRevision_ = 0;

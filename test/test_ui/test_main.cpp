@@ -5,12 +5,14 @@
 #include <unity.h>
 
 #include <cstdio>
+#include <filesystem>
 #include <cstdlib>
 #include <cstring>
 #include <string>
 
 #include "../support/FakeChannel.h"
 #include "../support/FakeHal.h"
+#include "../support/ImageMessages.h"
 #include "AppContext.h"
 #include "AppManager.h"
 #include "AppRegistry.h"
@@ -377,7 +379,7 @@ void test_calibration_fixes_a_shifted_touch() {
     const int width = screenWidth();
     const int height = screenHeight();
     const std::string key = "touch-" + std::to_string(settings.rotation());
-    touchError = {3, 14};  // Per premere un punto bisogna toccare più in alto.
+    touchError = {3, 9};  // Per premere un punto bisogna toccare più in alto.
     tapLabel("Impostazioni");
     tapLabel("Calibra il tocco");
     snapshot("calibration");
@@ -389,7 +391,7 @@ void test_calibration_fixes_a_shifted_touch() {
     TEST_ASSERT_NOT_NULL(findLabel("4 di 4"));
     tap(30, height - 31);
     TEST_ASSERT_NOT_NULL(findLabel("Calibrazione salvata"));
-    TEST_ASSERT_EQUAL(-14, hal.touchCorrection.top);
+    TEST_ASSERT_EQUAL(-9, hal.touchCorrection.top);
     TEST_ASSERT_EQUAL(-3, hal.touchCorrection.left);
     TEST_ASSERT_NOT_EQUAL(0, hal.stored[key]);
     tapBack();
@@ -408,7 +410,7 @@ void test_calibration_fixes_a_shifted_touch() {
     TEST_ASSERT_EQUAL(0, hal.touchCorrection.top);
     run(21000);
     TEST_ASSERT_NOT_NULL(findLabel("annullata"));
-    TEST_ASSERT_EQUAL(-14, hal.touchCorrection.top);
+    TEST_ASSERT_EQUAL(-9, hal.touchCorrection.top);
     tapBack();
 
     touchError = {0, 0};
@@ -484,6 +486,80 @@ void drag(int fromX, int toX, int y) {
 
 /// Copia dello schermo, per capire se l'immagine è cambiata.
 std::string screenCopy() { return {reinterpret_cast<const char*>(frame), sizeof(frame)}; }
+
+std::string readFile(const std::string& path) {
+    std::string data;
+    std::FILE* file = std::fopen(path.c_str(), "rb");
+    TEST_ASSERT_NOT_NULL(file);
+    for (int c = std::fgetc(file); c != EOF; c = std::fgetc(file)) data += static_cast<char>(c);
+    std::fclose(file);
+    return data;
+}
+
+void pcSendsImage(int id, const std::string& data, const std::string& name = "") {
+    for (const std::string& message : imageMessages(id, data, name)) channel.receive(message);
+    while (channel.pending()) run(5);
+    run(100);
+}
+
+void test_camera_shoots_and_saves() {
+    const char* state = "{\"t\":\"state\",\"cpu\":1,\"camera\":true}\n";
+    const auto card = std::filesystem::temp_directory_path() / "pcdeck-test-sd";
+    std::filesystem::remove_all(card);
+    std::filesystem::create_directories(card);
+    const std::string cardPath = card.string();
+    hal.sdCard = nullptr;
+    run(6000);
+    tapLabel("Fotocamera");
+    TEST_ASSERT_NOT_NULL(findLabel("Collega la scheda al PC"));
+    pcSends();
+    TEST_ASSERT_NOT_NULL(findLabel("aggiorna PC Deck"));
+    channel.sent.clear();
+    channel.receive(state);
+    run(100);
+    TEST_ASSERT_NOT_NULL(findLabel("Accendo la webcam"));
+    TEST_ASSERT_NOT_NULL(std::strstr(channel.sent.c_str(), "{\"t\":\"camera\",\"v\":true,\"w\":"));
+    channel.receive("{\"t\":\"camera\",\"error\":\"Webcam non disponibile\"}\n");
+    run(100);
+    TEST_ASSERT_NOT_NULL(findLabel("Webcam non disponibile"));
+    channel.receive("{\"t\":\"camera\",\"error\":\"\"}\n");
+
+    const bool landscape = screenWidth() > screenHeight();
+    const int shutterX = landscape ? 284 : 120;
+    const int shutterY = landscape ? 144 : 284;
+    channel.sent.clear();
+    tap(shutterX, shutterY);  // Senza anteprima non si scatta.
+    TEST_ASSERT_NULL(std::strstr(channel.sent.c_str(), "shoot"));
+
+    pcSendsImage(1, readFile("test/data/camera/preview.jpg"));
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(findLabel("Accendo la webcam")));
+    snapshot("camera");
+    const std::string photo = readFile("test/data/sd/DCIM/IMG_0001.jpg");
+    int id = 2;
+    const auto shoot = [&] {
+        channel.sent.clear();
+        tap(shutterX, shutterY);
+        TEST_ASSERT_NOT_NULL(std::strstr(channel.sent.c_str(), "{\"t\":\"shoot\"}"));
+        TEST_ASSERT_NOT_NULL(findLabel("Scatto..."));
+        pcSendsImage(id++, photo, "2027-01-01 10.00.00");
+    };
+    shoot();
+    TEST_ASSERT_NOT_NULL(findLabel("nessuna scheda SD"));
+    hal.sdCard = cardPath.c_str();
+    shoot();
+    TEST_ASSERT_NOT_NULL(findLabel("Foto salvata\n2027-01-01 10.00.00.jpg"));
+    snapshot("camera-saved");
+    TEST_ASSERT_TRUE(photo == readFile(cardPath + "/Fotocamera/2027-01-01 10.00.00.jpg"));
+
+    channel.sent.clear();
+    tapBack();
+    TEST_ASSERT_NOT_NULL(std::strstr(channel.sent.c_str(), "{\"t\":\"camera\",\"v\":false}"));
+    tapLabel("SD card");
+    TEST_ASSERT_NOT_NULL(findLabel("1 / 1   2027-01-01 10.00.00.jpg"));
+    tapBack();
+    hal.sdCard = nullptr;
+    std::filesystem::remove_all(card);
+}
 
 void test_sd_card_browses_and_zooms_photos() {
     hal.sdCard = nullptr;
@@ -709,6 +785,7 @@ void runAll() {
     RUN_TEST(test_display_test_shows_touch_position);
     RUN_TEST(test_system_info_opens_from_settings);
     RUN_TEST(test_led_color_and_intensity);
+    RUN_TEST(test_camera_shoots_and_saves);
     RUN_TEST(test_sd_card_browses_and_zooms_photos);
     RUN_TEST(test_screen_savers_fill_the_screen_until_touched);
     RUN_TEST(test_app_can_close_while_a_screen_saver_runs);

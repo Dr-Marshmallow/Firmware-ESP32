@@ -1,16 +1,21 @@
+import base64
 import hashlib
+import os
 import tempfile
 import time
 import unittest
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 from xml.etree import ElementTree
 
 import serial
 
 from pcdeck import claude_usage, config, controls, gpu, installer, protocol, temperature
+from pcdeck.camera import Camera, Image, best_format, fit
 from pcdeck.service import Control, Service
+from pcdeck.transfer import WINDOW, Transfer
 
 NOW = datetime(2026, 12, 29, 15, 24)
 
@@ -225,6 +230,114 @@ class MouseTest(unittest.TestCase):
         self.assertLess(controls.normalize(9999, 1920), 65536)
 
 
+class CameraTest(unittest.TestCase):
+    """Webcam simulata: ogni fotogramma è un numero, e il JPG ne scrive nome e dimensioni."""
+
+    class FakeWebcam:
+        def __init__(self):
+            self.frames = 0
+            self.closed = False
+
+        def read(self):
+            self.frames += 1
+            return self.frames
+
+        def encode(self, bitmap, box=None):
+            return f"{bitmap} {box}".encode()
+
+        def close(self):
+            self.closed = True
+
+    def wait_for(self, condition):
+        end = time.monotonic() + 5
+        while not (value := condition()):
+            self.assertLess(time.monotonic(), end, "troppo tempo")
+            time.sleep(0.005)
+        return value
+
+    def test_preview_then_photo_then_off(self):
+        webcam = self.FakeWebcam()
+        camera = Camera(lambda: webcam)
+        camera.shoot()  # Senza anteprima la webcam è spenta e non scatta.
+        self.assertIsNone(camera.take())
+        camera.preview(240, 135)
+        preview = self.wait_for(camera.take)
+        self.assertEqual((preview.name, preview.data), ("", b"1 (240, 135)"))
+        self.assertEqual(camera.take_error(), "")
+        self.assertIsNone(camera.take_error())
+        camera.shoot()
+        photo = self.wait_for(lambda: (image := camera.take()) and image.name and image)
+        self.assertRegex(photo.name, r"^\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d$")
+        self.assertIn(b"None", photo.data)  # A dimensione piena.
+        camera.stop()
+        self.wait_for(lambda: webcam.closed)
+        self.assertIsNone(camera.take())
+
+    def test_turns_off_when_the_board_is_silent(self):
+        webcam = self.FakeWebcam()
+        with mock.patch("pcdeck.camera.KEEP_SECONDS", 0.05):
+            Camera(lambda: webcam).preview(240, 135)
+            self.wait_for(lambda: webcam.closed)
+
+    def test_reports_a_missing_webcam(self):
+        camera = Camera(mock.Mock(side_effect=OSError("nessuna webcam")))
+        with self.assertLogs("pcdeck", "WARNING"):
+            camera.preview(240, 135)
+            self.assertEqual(self.wait_for(camera.take_error), "Webcam non disponibile")
+        camera.stop()
+
+    def test_sizes(self):
+        self.assertEqual(fit(1920, 1080, (240, 200)), (240, 135))
+        self.assertEqual(fit(640, 480, (240, 120)), (160, 120))
+        self.assertEqual(fit(100, 50, (240, 200)), (100, 50))
+
+        def video(width, height, rate):
+            return SimpleNamespace(
+                video_format=SimpleNamespace(width=width, height=height),
+                frame_rate=SimpleNamespace(numerator=rate, denominator=1),
+            )
+
+        best = video(1920, 1080, 30)
+        formats = [video(640, 480, 30), best, video(2592, 1944, 30), video(1920, 1080, 5)]
+        self.assertIs(best_format(formats), best)
+        self.assertIsNone(best_format([]))
+
+
+class TransferTest(unittest.TestCase):
+    def receive(self, messages, data):
+        for message in messages:
+            self.assertLessEqual(len(protocol.encode(message)), protocol.MAX_LINE + 1)
+            if message["t"] == "data":
+                self.assertEqual(message["at"], len(data))
+                data += base64.b64decode(message["v"])
+
+    def test_image_arrives_whole_and_never_floods_the_board(self):
+        original, received = os.urandom(50_000), bytearray()
+        transfer = Transfer()
+        messages = transfer.start(Image(original, "2027-01-01 10.00.00"))
+        self.assertEqual(
+            messages[0], {"t": "image", "id": 1, "size": 50_000, "photo": "2027-01-01 10.00.00"}
+        )
+        while transfer.busy:
+            before = len(received)
+            self.receive(messages, received)
+            self.assertLessEqual(len(received) - before, WINDOW)
+            self.assertEqual(transfer.confirm(99, len(received)), [])  # Di un'altra immagine.
+            messages = transfer.confirm(1, len(received))
+        self.assertEqual(bytes(received), original)
+
+    def test_lost_messages_are_sent_again_then_abandoned(self):
+        transfer = Transfer()
+        first = transfer.start(Image(b"x" * 1000))
+        self.assertEqual(transfer.check(), [])
+        now = time.monotonic()
+        with mock.patch("pcdeck.transfer.time.monotonic", return_value=now + 2):
+            self.assertEqual(transfer.check(), first)
+        with mock.patch("pcdeck.transfer.time.monotonic", return_value=now + 20):
+            self.assertEqual(transfer.check(), [])
+        self.assertFalse(transfer.busy)
+
+
 class ServiceTest(unittest.TestCase):
     def setUp(self):
         self.app = config.AppEntry("Prova", "prova.exe")
@@ -234,8 +347,17 @@ class ServiceTest(unittest.TestCase):
         self.brightness.read.return_value = 70
         self.usage.message.return_value = {"t": "claude", "error": ""}
         self.mouse = mock.Mock(held=False)
+        self.camera = mock.Mock()
+        self.camera.take.return_value = self.camera.take_error.return_value = None
         self.service = Service(
-            self.file, self.volume, self.brightness, None, None, self.usage, mouse=self.mouse
+            self.file,
+            self.volume,
+            self.brightness,
+            None,
+            None,
+            self.usage,
+            mouse=self.mouse,
+            camera=self.camera,
         )
 
     def test_hello_returns_everything(self):
@@ -323,6 +445,30 @@ class ServiceTest(unittest.TestCase):
         with self.assertRaises(serial.SerialException):
             self.service.serve(port)
         self.assertEqual(self.mouse.release.call_count, 2)
+
+    def test_camera(self):
+        for message in (
+            {"t": "camera", "v": True},
+            {"t": "camera", "v": True, "w": 0, "h": 10},
+            {"t": "camera", "v": True, "w": "240", "h": 10},
+        ):
+            self.assertEqual(self.service.handle(message), [])
+        self.camera.preview.assert_not_called()
+        self.service.handle({"t": "camera", "v": True, "w": 240, "h": 9999})
+        self.camera.preview.assert_called_once_with(240, 320)
+        self.service.handle({"t": "shoot"})
+        self.camera.shoot.assert_called_once_with()
+
+        self.camera.take_error.return_value = ""
+        self.camera.take.return_value = Image(b"jpg")
+        messages = self.service.images()
+        self.assertEqual([m["t"] for m in messages], ["camera", "image", "data"])
+        self.camera.take_error.return_value = None
+        self.assertEqual(self.service.images(), [])  # La precedente non è ancora arrivata.
+        self.service.handle({"t": "got", "id": 1, "v": 3})
+        self.assertEqual(len(self.service.images()), 2)
+        self.service.handle({"t": "camera", "v": False})
+        self.camera.stop.assert_called_once_with()
 
     def test_launch_uses_only_the_configured_app(self):
         with mock.patch("pcdeck.launcher.launch") as launch:

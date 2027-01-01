@@ -1,6 +1,8 @@
 #pragma once
 
 #include <atomic>
+#include <cstddef>
+#include <cstdint>
 
 #include "Photo.h"
 
@@ -20,3 +22,6 @@ enum class PhotoError {
  * quando `cancelled` diventa true.
  */
 PhotoError decodePhoto(const char* path, Photo& photo, const std::atomic<bool>& cancelled);
+
+/// Apre una foto JPG già in memoria.
+PhotoError decodePhoto(const uint8_t* data, size_t size, Photo& photo);
