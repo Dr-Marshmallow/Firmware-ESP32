@@ -1,3 +1,4 @@
+import hashlib
 import tempfile
 import unittest
 from datetime import datetime
@@ -96,7 +97,7 @@ class ConfigTest(unittest.TestCase):
             "apps = 3",
             "[[apps]]\ntarget = 'a'",
             "[[apps]]\nname = 'a'",
-            f"[[apps]]\nname = '{'x' * 21}'\ntarget = 'a'",
+            f"[[apps]]\nname = '{'x' * 25}'\ntarget = 'a'",
             "[[apps]]\nname = 'a'\ntarget = 'a'\nargs = 'b'",
             "[[apps]]\nname = 'a'\ntarget = 'a'\n" * 13,
             "non valido",
@@ -104,6 +105,19 @@ class ConfigTest(unittest.TestCase):
         for text in cases:
             with self.subTest(text[:40]), self.assertRaises(config.ConfigError):
                 config.parse(text)
+
+    def test_updates_only_an_untouched_example(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path, example = Path(folder) / "config.toml", Path(folder) / "example.toml"
+            example.write_text("port = 'nuovo'", encoding="utf-8")
+            path.write_bytes(b"port = ''\r\n")
+            digest = hashlib.sha256(b"port = ''\n").hexdigest()
+            with mock.patch("pcdeck.config.OLD_EXAMPLES", {digest}):
+                config.ConfigFile(path, example)
+                self.assertEqual(path.read_text(encoding="utf-8"), "port = 'nuovo'")
+                path.write_text("port = 'COM5'", encoding="utf-8")
+                config.ConfigFile(path, example)
+                self.assertEqual(path.read_text(encoding="utf-8"), "port = 'COM5'")
 
     def test_reloads_and_keeps_last_valid_version(self):
         with tempfile.TemporaryDirectory() as folder:

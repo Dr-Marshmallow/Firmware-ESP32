@@ -4,7 +4,7 @@
 port = ""
 
 # Applicazioni mostrate nella scheda "App", al massimo 12.
-#   name    nome sul display (al massimo 20 caratteri)
+#   name    nome sul display (al massimo 24 caratteri)
 #   target  programma, file, cartella o indirizzo web da aprire
 #   args    facoltativo: argomenti del programma
 [[apps]]
@@ -22,3 +22,20 @@ target = "notepad.exe"
 [[apps]]
 name = "Calcolatrice"
 target = "calc.exe"
+
+[[apps]]
+name = "Gestione attività"
+target = "taskmgr.exe"
+
+[[apps]]
+name = "Terminale"
+target = "wt.exe"
+
+# Richiede l'app Claude per Windows.
+[[apps]]
+name = "Claude"
+target = "claude://"
+
+[[apps]]
+name = "Pannello di controllo"
+target = "control.exe"

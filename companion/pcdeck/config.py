@@ -1,5 +1,6 @@
 """Lettura di config.toml."""
 
+import hashlib
 import shutil
 import tomllib
 from dataclasses import dataclass
@@ -8,7 +9,11 @@ from pathlib import Path
 from .paths import CONFIG_PATH, EXAMPLE_PATH
 
 MAX_APPS = 12
-MAX_NAME_LENGTH = 20
+MAX_NAME_LENGTH = 24
+
+# Impronte dei config.example.toml distribuiti in passato: chi non li ha mai modificati
+# riceve le applicazioni aggiunte dopo.
+OLD_EXAMPLES = {"64b4afa0cc828f20aba3dda758f813dfeaed7a2867d84ca49bb0fe3a2e5927cc"}
 
 
 class ConfigError(Exception):
@@ -59,12 +64,20 @@ def parse(text: str) -> Config:
     return Config(port, tuple(apps))
 
 
+def _is_old_example(path: Path) -> bool:
+    try:
+        text = path.read_text(encoding="utf-8")  # Uniforma i fine riga.
+    except (OSError, UnicodeDecodeError):
+        return False
+    return hashlib.sha256(text.encode()).hexdigest() in OLD_EXAMPLES
+
+
 class ConfigFile:
     """Tiene aggiornata la configurazione rileggendo il file quando cambia."""
 
     def __init__(self, path: Path = CONFIG_PATH, example: Path = EXAMPLE_PATH):
         self._path = path
-        if not path.exists():
+        if not path.exists() or _is_old_example(path):
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(example, path)
         self._mtime = None
