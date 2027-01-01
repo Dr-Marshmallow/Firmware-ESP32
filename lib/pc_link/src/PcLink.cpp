@@ -56,6 +56,7 @@ void PcLink::handleLine(uint32_t nowMs) {
         state_.volume = readPercentOrUnknown(doc["vol"]);
         state_.brightness = readPercentOrUnknown(doc["bri"]);
         state_.mute = doc["mute"] | false;
+        state_.mouse = doc["mouse"] | false;
         ++stateRevision_;
     } else if (std::strcmp(type, "apps") == 0) {
         apps_.clear();
@@ -91,6 +92,20 @@ bool PcLink::pressMedia(MediaKey key) {
     return send(text, std::snprintf(text, sizeof(text), "{\"t\":\"media\",\"v\":\"%s\"}\n",
                                     kNames[static_cast<size_t>(key)]));
 }
+
+bool PcLink::moveMouse(int x, int y) {
+    char text[48];
+    return send(text,
+                std::snprintf(text, sizeof(text), "{\"t\":\"move\",\"x\":%d,\"y\":%d}\n", x, y));
+}
+
+bool PcLink::click(MouseButton button) {
+    char text[40];
+    const char* name = button == MouseButton::Left ? "left" : "right";
+    return send(text, std::snprintf(text, sizeof(text), "{\"t\":\"click\",\"v\":\"%s\"}\n", name));
+}
+
+bool PcLink::scrollMouse(int amount) { return sendValue("scroll", amount); }
 
 bool PcLink::setMute(bool mute) {
     char text[40];

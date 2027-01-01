@@ -248,6 +248,31 @@ void test_pc_deck_shows_state_and_sends_controls() {
     TEST_ASSERT_NOT_NULL(findLabel("Volume: 33%"));
 }
 
+void test_pc_deck_trackpad() {
+    tapLabel("PC Deck");
+    pcSends();
+    tapLabel("Trackpad");
+    TEST_ASSERT_NOT_NULL(findLabel("aggiorna PC Deck sul PC"));
+    channel.receive("{\"t\":\"state\",\"cpu\":1,\"mouse\":true}\n");
+    run(100);
+    snapshot("pc-deck-trackpad");
+    TEST_ASSERT_NOT_NULL(findLabel("Un dito"));
+    channel.sent.clear();
+    tap(120, 150);
+    TEST_ASSERT_EQUAL_STRING("{\"t\":\"click\",\"v\":\"left\"}\n", channel.sent.c_str());
+    channel.sent.clear();
+    spread = 60;
+    tap(100, 150);
+    spread = 0;
+    TEST_ASSERT_EQUAL_STRING("{\"t\":\"click\",\"v\":\"right\"}\n", channel.sent.c_str());
+    channel.sent.clear();
+    touch(60, 120);
+    touch(150, 120);
+    release();
+    TEST_ASSERT_NOT_NULL(std::strstr(channel.sent.c_str(), "{\"t\":\"move\",\"x\":"));
+    TEST_ASSERT_NULL(std::strstr(channel.sent.c_str(), "click"));
+}
+
 void test_pc_deck_launches_apps_and_shows_errors() {
     tapLabel("PC Deck");
     pcSends("{\"t\":\"apps\",\"names\":[\"Browser\",\"Esplora file\",\"Blocco note\",\"Calcolatrice\","
@@ -652,6 +677,7 @@ void runAll() {
     RUN_TEST(test_brightness_slider_applies_and_saves_on_exit);
     RUN_TEST(test_pc_deck_waits_for_the_pc);
     RUN_TEST(test_pc_deck_shows_state_and_sends_controls);
+    RUN_TEST(test_pc_deck_trackpad);
     RUN_TEST(test_pc_deck_launches_apps_and_shows_errors);
     RUN_TEST(test_pc_deck_shows_claude_limits);
     RUN_TEST(test_main_pages_fit_without_scrolling);

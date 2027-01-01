@@ -42,6 +42,30 @@ def press_media_key(name: str) -> None:
         ctypes.windll.user32.keybd_event(key, 0, _KEYEVENTF_EXTENDEDKEY | flags, 0)
 
 
+# Pulsanti del mouse: pressione e rilascio.
+MOUSE_BUTTONS = {"left": (0x02, 0x04), "right": (0x08, 0x10)}
+_MOUSEEVENTF_MOVE, _MOUSEEVENTF_WHEEL = 0x01, 0x800
+
+
+def _mouse_event(flags: int, x: int = 0, y: int = 0, data: int = 0) -> None:
+    ctypes.windll.user32.mouse_event(flags, x, y, data, 0)
+
+
+def move_mouse(x: int, y: int) -> None:
+    """Sposta il puntatore rispetto a dov'è, con la velocità scelta in Windows."""
+    _mouse_event(_MOUSEEVENTF_MOVE, x, y)
+
+
+def click_mouse(button: str) -> None:
+    for flags in MOUSE_BUTTONS[button]:
+        _mouse_event(flags)
+
+
+def scroll_mouse(amount: int) -> None:
+    """Gira la rotellina: 120 è uno scatto verso l'alto."""
+    _mouse_event(_MOUSEEVENTF_WHEEL, data=amount)
+
+
 class Brightness:
     """Luminosità dello schermo integrato, tramite WMI."""
 

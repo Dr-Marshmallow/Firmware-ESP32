@@ -69,8 +69,8 @@ def ask_and_install() -> None:
         "Vuoi aggiornare PC Deck su questo computer?"
         if update
         else "Vuoi installare PC Deck su questo computer?\n\n"
-        "Permette alla scheda di mostrare lo stato del PC, regolare volume e luminosità "
-        "e avviare le applicazioni che scegli.\n\n"
+        "Permette alla scheda di mostrare lo stato del PC, regolare volume e luminosità, "
+        "comandare il mouse e avviare le applicazioni che scegli.\n\n"
         "Partirà a ogni accesso a Windows, con un'icona accanto all'orologio. "
         "Si può rimuovere da Impostazioni > App."
     )

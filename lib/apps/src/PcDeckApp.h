@@ -6,14 +6,15 @@
 
 #include "App.h"
 #include "AppContext.h"
+#include "Trackpad.h"
 
 /**
- * Controlla il PC: stato, volume, luminosità, riproduzione, avvio di applicazioni e limiti
- * di Claude. I dati arrivano dal programma `companion` attraverso PcLink.
+ * Controlla il PC: stato, limiti di Claude, volume, luminosità, riproduzione, avvio di
+ * applicazioni e mouse. I dati arrivano dal programma `companion` attraverso PcLink.
  */
 class PcDeckApp : public App {
 public:
-    explicit PcDeckApp(AppContext& context) : pc_(context.pc) {}
+    explicit PcDeckApp(AppContext& context) : hal_(context.hal), pc_(context.pc), trackpad_(context.pc) {}
 
     void onStart(lv_obj_t* parent) override;
     void onTick(uint32_t nowMs) override;
@@ -40,6 +41,7 @@ private:
 
     void buildMonitor(lv_obj_t* page);
     void buildMedia(lv_obj_t* page);
+    void buildTrackpad(lv_obj_t* page);
     void rebuildApps();
 
     void createSlider(Slider& slider, lv_obj_t* parent, const char* name,
@@ -58,7 +60,9 @@ private:
     static void onMuteClicked(lv_event_t* event);
     static void onMediaClicked(lv_event_t* event);
     static void onAppClicked(lv_event_t* event);
+    static void onPadTouched(lv_event_t* event);
 
+    Hal& hal_;
     PcLink& pc_;
 
     lv_obj_t* tabs_ = nullptr;
@@ -78,6 +82,9 @@ private:
     lv_obj_t* claudeTitle_ = nullptr;  ///< Mostra anche l'ultimo errore di lettura.
     Meter session_;
     Meter week_;
+
+    Trackpad trackpad_;
+    lv_obj_t* padHint_ = nullptr;
 
     uint32_t stateRevision_ = 0;
     uint32_t appsRevision_ = 0;

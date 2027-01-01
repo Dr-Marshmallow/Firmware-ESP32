@@ -30,6 +30,14 @@ def percent(message: dict) -> int | None:
     return max(0, min(100, value))
 
 
+def integer(message: dict, key: str, limit: int) -> int | None:
+    """Numero intero del messaggio, tra -limit e limit, o None se non è valido."""
+    value = message.get(key)
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return max(-limit, min(limit, value))
+
+
 def latest(lines: list[bytes]) -> list[dict]:
     """Decodifica le righe, tenendo solo l'ultimo valore di ogni cursore.
 

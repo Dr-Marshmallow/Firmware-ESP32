@@ -18,6 +18,7 @@ IMAGES = {
     "pc-deck-monitor": "pc-deck-monitor",
     "pc-deck-media": "pc-deck-media",
     "pc-deck-apps": "pc-deck-app",
+    "pc-deck-trackpad": "pc-deck-trackpad",
     "screen-saver-0": "acquario",
     "screen-saver-1": "caminetto",
     "screen-saver-2": "game-of-life",

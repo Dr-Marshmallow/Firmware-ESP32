@@ -5,6 +5,16 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+## [0.4.0] - 2027-01-01
+
+Il trackpad richiede anche il nuovo programma per Windows: aprendo l'installer si aggiorna quello
+presente. Finora il trackpad è stato provato solo nei test sul PC, non ancora sulla scheda reale.
+
+### Aggiunto
+
+- **PC Deck**: nuova scheda **Trackpad** per comandare il mouse del PC. Un tocco con un dito è il clic
+  sinistro, con due dita il clic destro; due dita scorrono la pagina.
+
 ### Modificato
 
 - **PC Deck**: i limiti di Claude si trovano nella scheda **Monitor**, in un blocco separato da

@@ -19,6 +19,10 @@ log = logging.getLogger("pcdeck")
 
 STATE_SECONDS = 1.0
 RETRY_SECONDS = 3.0
+# Leggere il volume può richiedere due decimi di secondo: mentre si usa il mouse, e per questo
+# tempo dopo, si rimanda l'ultimo stato per non far scattare il puntatore.
+MOUSE_SECONDS = 0.5
+MOUSE_LIMIT = 2000  # Spostamento massimo di un messaggio.
 
 # Porta USB del firmware (seriale e unità con l'installer).
 USB_VID, USB_PID = 0x303A, 0x4003
@@ -112,6 +116,8 @@ class Service:
         self._gpu_load = gpu_load
         self._usage = usage
         self._control = control or Control()
+        self._mouse_used = -MOUSE_SECONDS
+        self._last_state: dict | None = None
         psutil.cpu_percent()  # La prima lettura serve solo come riferimento.
 
     @classmethod
@@ -131,6 +137,12 @@ class Service:
     # Messaggi verso la scheda
 
     def state(self) -> dict:
+        mouse_idle = time.monotonic() - self._mouse_used >= MOUSE_SECONDS
+        if self._last_state is None or mouse_idle:
+            self._last_state = self._read_state()
+        return self._last_state
+
+    def _read_state(self) -> dict:
         audio = _attempt("volume", self._volume.read)
         volume, mute = audio if audio else (None, False)
         return {
@@ -143,6 +155,7 @@ class Service:
             "vol": volume,
             "mute": mute,
             "bri": _attempt("luminosità", self._brightness.read),
+            "mouse": True,
         }
 
     def apps(self) -> dict:
@@ -168,9 +181,24 @@ class Service:
             _attempt("muto", lambda: self._volume.set_mute(message["v"]))
         elif kind == "media" and message.get("v") in tuple(controls.MEDIA_KEYS):
             controls.press_media_key(message["v"])
+        elif kind in ("move", "click", "scroll"):
+            self._use_mouse(message)
         elif kind == "launch":
             return self._launch(message.get("v"))
         return []
+
+    def _use_mouse(self, message: dict) -> None:
+        self._mouse_used = time.monotonic()
+        kind = message["t"]
+        if kind == "move":
+            x, y = (protocol.integer(message, axis, MOUSE_LIMIT) for axis in ("x", "y"))
+            if x is not None and y is not None:
+                controls.move_mouse(x, y)
+        elif kind == "scroll":
+            if (amount := protocol.integer(message, "v", MOUSE_LIMIT)) is not None:
+                controls.scroll_mouse(amount)
+        elif message.get("v") in tuple(controls.MOUSE_BUTTONS):
+            controls.click_mouse(message["v"])
 
     def _launch(self, index) -> list[dict]:
         apps = self._config_file.config.apps

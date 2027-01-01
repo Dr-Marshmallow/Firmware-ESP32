@@ -11,6 +11,8 @@ constexpr uint32_t kHoldMs = 1500;
 constexpr uint32_t kNoticeMs = 4000;
 constexpr int32_t kTabBarHeight = 38;
 constexpr int kMinBrightness = 5;
+/// Lettura del touch mentre si usa il trackpad: quella normale darebbe un puntatore a scatti.
+constexpr uint32_t kPadReadMs = 10;
 
 void makeColumn(lv_obj_t* page, int32_t gap) {
     lv_obj_set_flex_flow(page, LV_FLEX_FLOW_COLUMN);
@@ -69,6 +71,16 @@ void PcDeckApp::onStart(lv_obj_t* parent) {
     buildMonitor(lv_tabview_add_tab(tabs_, "Monitor"));
     buildMedia(lv_tabview_add_tab(tabs_, "Media"));
     appsPage_ = lv_tabview_add_tab(tabs_, "App");
+    buildTrackpad(lv_tabview_add_tab(tabs_, "Trackpad"));
+    // In verticale quattro schede uguali non bastano per "Trackpad": ognuna segue il suo nome.
+    lv_obj_t* bar = lv_tabview_get_tab_bar(tabs_);
+    lv_obj_update_layout(bar);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(bar); ++i) {
+        lv_obj_t* tab = lv_obj_get_child(bar, static_cast<int32_t>(i));
+        lv_obj_set_style_pad_hor(tab, 0, 0);
+        lv_obj_set_flex_grow(tab,
+                             static_cast<uint8_t>(lv_obj_get_width(lv_obj_get_child(tab, 0)) + 12));
+    }
 
     notice_ = lv_label_create(parent);
     lv_obj_set_width(notice_, 220);
@@ -145,6 +157,27 @@ void PcDeckApp::buildMedia(lv_obj_t* page) {
         lv_obj_t* icon = addKey(kSymbols[i], onMediaClicked);
         lv_obj_set_user_data(lv_obj_get_parent(icon), reinterpret_cast<void*>(i));
     }
+}
+
+void PcDeckApp::buildTrackpad(lv_obj_t* page) {
+    lv_obj_set_style_pad_all(page, 8, 0);
+    lv_obj_set_scrollable(page, false);
+    lv_obj_t* pad = lv_obj_create(page);
+    lv_obj_remove_style_all(pad);
+    lv_obj_set_size(pad, lv_pct(100), lv_pct(100));
+    lv_obj_set_scrollable(pad, false);
+    lv_obj_set_style_radius(pad, 10, 0);
+    lv_obj_set_style_bg_color(pad, lv_palette_darken(LV_PALETTE_BLUE_GREY, 4), 0);
+    lv_obj_set_style_bg_opa(pad, LV_OPA_COVER, 0);
+    for (const lv_event_code_t code :
+         {LV_EVENT_PRESSED, LV_EVENT_PRESSING, LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST}) {
+        lv_obj_add_event_cb(pad, onPadTouched, code, this);
+    }
+    padHint_ = lv_label_create(pad);
+    lv_obj_set_width(padHint_, 200);
+    lv_obj_set_style_text_align(padHint_, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_color(padHint_, lv_palette_main(LV_PALETTE_GREY), 0);
+    lv_obj_center(padHint_);
 }
 
 void PcDeckApp::rebuildApps() {
@@ -252,6 +285,9 @@ void PcDeckApp::showState(uint32_t nowMs) {
     const PcState& state = pc_.state();
     updateSlider(volume_, state.volume, nowMs);
     updateSlider(brightness_, state.brightness, nowMs);
+    lv_label_set_text(padHint_, state.mouse ? "Un dito: sposta il puntatore, tocca per il clic sinistro\n\n"
+                                              "Due dita: scorri la pagina, tocca per il clic destro"
+                                            : "Per usare il trackpad aggiorna PC Deck sul PC");
     lv_label_set_text(muteIcon_, state.mute ? LV_SYMBOL_MUTE : LV_SYMBOL_VOLUME_MAX);
     showMeter(cpu_, state.cpu, state.temperature);
     showMeter(gpu_, state.gpu, state.gpuTemperature);
@@ -340,4 +376,27 @@ void PcDeckApp::onAppClicked(lv_event_t* event) {
     auto* self = static_cast<PcDeckApp*>(lv_event_get_user_data(event));
     lv_obj_t* button = lv_event_get_current_target_obj(event);
     self->pc_.launch(reinterpret_cast<size_t>(lv_obj_get_user_data(button)));
+}
+
+void PcDeckApp::onPadTouched(lv_event_t* event) {
+    auto* self = static_cast<PcDeckApp*>(lv_event_get_user_data(event));
+    lv_timer_t* reading = lv_indev_get_read_timer(lv_indev_active());
+    const uint32_t now = lv_tick_get();
+    switch (lv_event_get_code(event)) {
+        case LV_EVENT_PRESSED:
+            lv_timer_set_period(reading, kPadReadMs);
+            self->trackpad_.begin(now);
+            break;
+        case LV_EVENT_PRESSING: {
+            TouchPoint points[2]{};
+            const int count = self->hal_.touches(points);
+            self->trackpad_.track({{points[0].x, points[0].y}, {points[1].x, points[1].y}}, count,
+                                  now);
+            break;
+        }
+        default:
+            lv_timer_set_period(reading, LV_DEF_REFR_PERIOD);
+            if (lv_event_get_code(event) == LV_EVENT_RELEASED) self->trackpad_.end(now);
+            break;
+    }
 }

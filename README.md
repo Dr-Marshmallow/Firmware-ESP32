@@ -8,7 +8,7 @@ richiede solo una classe e una riga nel registro.
 
 | App | Funzione |
 |---|---|
-| **PC Deck** | Uso di CPU, GPU e RAM, temperature e limiti di Claude; volume, luminosità e riproduzione multimediale; avvio di applicazioni |
+| **PC Deck** | Uso di CPU, GPU e RAM, temperature e limiti di Claude; volume, luminosità e riproduzione multimediale; avvio di applicazioni; trackpad |
 | **Screen saver** | Acquario tropicale, caminetto e Game of Life a tutto schermo |
 | **Giochi** | Tetris, Prato fiorito e Blackjack |
 | **Impostazioni** | Luminosità e orientamento del display della scheda, calibrazione del tocco, test dello schermo, versione del firmware, memoria e batteria |
@@ -67,13 +67,28 @@ si può disattivare, riattivare o chiudere. L'unità scompare quando il programm
 Windows non permette a un dispositivo USB di avviare programmi da solo: il primo clic è
 sempre necessario.
 
+### Usare il trackpad
+
+Nella scheda **Trackpad** lo schermo comanda il mouse del PC. Serve il programma per Windows 0.4.0
+o successivo.
+
+| Gesto | Effetto |
+|---|---|
+| Muovi un dito | Sposta il puntatore, più lontano se vai veloce |
+| Tocca con un dito | Clic sinistro; due tocchi rapidi fanno un doppio clic |
+| Tocca con due dita | Clic destro |
+| Muovi due dita in verticale | Scorre la pagina |
+
+Windows non permette al programma di fare clic nelle finestre aperte come amministratore, per esempio
+Gestione attività.
+
 ## Schermate
 
 Le immagini sono disegnate dal codice del firmware durante i test sul PC, con dati di esempio.
 
-| Schermata principale | PC Deck: monitor | PC Deck: media | PC Deck: avvio di app |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/images/schermata-principale.png" width="180" alt="Icone delle applicazioni installate"> | <img src="docs/images/pc-deck-monitor.png" width="180" alt="Uso e temperature del PC e, in un blocco separato, limiti di Claude con gli orari di reset"> | <img src="docs/images/pc-deck-media.png" width="180" alt="Cursori larghi quanto lo schermo, muto e riproduzione"> | <img src="docs/images/pc-deck-app.png" width="180" alt="Pulsanti che avviano le applicazioni del PC"> |
+| Schermata principale | PC Deck: monitor | PC Deck: media | PC Deck: avvio di app | PC Deck: trackpad |
+|:---:|:---:|:---:|:---:|:---:|
+| <img src="docs/images/schermata-principale.png" width="180" alt="Icone delle applicazioni installate"> | <img src="docs/images/pc-deck-monitor.png" width="180" alt="Uso e temperature del PC e, in un blocco separato, limiti di Claude con gli orari di reset"> | <img src="docs/images/pc-deck-media.png" width="180" alt="Cursori larghi quanto lo schermo, muto e riproduzione"> | <img src="docs/images/pc-deck-app.png" width="180" alt="Pulsanti che avviano le applicazioni del PC"> | <img src="docs/images/pc-deck-trackpad.png" width="180" alt="Area da toccare con un promemoria dei gesti"> |
 
 | Acquario | Caminetto | Game of Life |
 |:---:|:---:|:---:|

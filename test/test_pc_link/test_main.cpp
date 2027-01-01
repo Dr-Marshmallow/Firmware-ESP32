@@ -1,7 +1,11 @@
 #include <unity.h>
 
+#include <cstdlib>
+#include <cstring>
+
 #include "../support/FakeChannel.h"
 #include "PcLink.h"
+#include "Trackpad.h"
 
 namespace {
 constexpr char kHello[] = "{\"t\":\"hello\",\"v\":1}\n";
@@ -123,6 +127,74 @@ void test_sends_commands_only_when_connected() {
         f.channel.sent.c_str());
 }
 
+/// Trackpad con il PC collegato e una lettura ogni 10 ms.
+struct PadFixture : Fixture {
+    Trackpad pad{link};
+    uint32_t now = 1000;
+
+    PadFixture() {
+        receive(kState, now);
+        channel.sent.clear();
+        pad.begin(now);
+    }
+    void track(int count, int x, int y) {
+        pad.track({{x, y}, {x + 60, y}}, count, now);
+        now += 10;
+    }
+    void end() { pad.end(now); }
+    const char* sent() const { return channel.sent.c_str(); }
+};
+
+void test_trackpad_taps_are_clicks() {
+    PadFixture one;
+    one.track(1, 50, 50);
+    one.track(1, 52, 49);
+    one.end();
+    TEST_ASSERT_EQUAL_STRING("{\"t\":\"click\",\"v\":\"left\"}\n", one.sent());
+
+    PadFixture two;  // Le dita non arrivano e non si alzano mai insieme.
+    two.track(1, 50, 50);
+    two.track(2, 50, 50);
+    two.track(2, 51, 50);
+    two.track(1, 111, 50);
+    two.track(1, 125, 60);
+    two.end();
+    TEST_ASSERT_EQUAL_STRING("{\"t\":\"click\",\"v\":\"right\"}\n", two.sent());
+
+    PadFixture slow;
+    slow.track(1, 50, 50);
+    slow.now += Trackpad::kTapMs;
+    slow.end();
+    TEST_ASSERT_EQUAL_STRING("", slow.sent());
+}
+
+void test_trackpad_moves_faster_with_speed_and_scrolls() {
+    PadFixture slow;
+    for (int i = 0; i <= 50; ++i) slow.track(1, 50 + i, 50);
+    slow.end();
+    PadFixture fast;
+    for (int i = 0; i <= 5; ++i) fast.track(1, 50 + 10 * i, 50);
+    fast.end();
+    const auto total = [](const std::string& sent) {
+        int sum = 0;
+        for (size_t at = sent.find("\"x\":"); at != std::string::npos; at = sent.find("\"x\":", at + 1)) {
+            sum += std::atoi(sent.c_str() + at + 4);
+        }
+        return sum;
+    };
+    TEST_ASSERT_NULL(std::strstr(slow.sent(), "click"));
+    TEST_ASSERT_GREATER_THAN(40, total(slow.channel.sent));
+    TEST_ASSERT_GREATER_THAN(2 * total(slow.channel.sent), total(fast.channel.sent));
+
+    PadFixture scroll;
+    scroll.track(2, 50, 50);
+    scroll.track(2, 50, 40);
+    scroll.track(1, 50, 20);  // Il dito rimasto non muove il puntatore.
+    scroll.track(1, 90, 20);
+    scroll.end();
+    TEST_ASSERT_EQUAL_STRING("{\"t\":\"scroll\",\"v\":-40}\n", scroll.sent());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_says_hello_until_the_pc_answers);
@@ -134,5 +206,7 @@ int main() {
     RUN_TEST(test_reads_claude_usage);
     RUN_TEST(test_disconnects_after_timeout);
     RUN_TEST(test_sends_commands_only_when_connected);
+    RUN_TEST(test_trackpad_taps_are_clicks);
+    RUN_TEST(test_trackpad_moves_faster_with_speed_and_scrolls);
     return UNITY_END();
 }

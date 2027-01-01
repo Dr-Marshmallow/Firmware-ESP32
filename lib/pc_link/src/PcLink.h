@@ -29,10 +29,13 @@ struct PcState {
     int volume = kUnknown;
     int brightness = kUnknown;
     bool mute = false;
+    bool mouse = false;  ///< Il programma sul PC è abbastanza recente da muovere il mouse.
 };
 
 /// Tasti multimediali del PC.
 enum class MediaKey : uint8_t { Previous, PlayPause, Next };
+
+enum class MouseButton : uint8_t { Left, Right };
 
 struct UsageWindow {
     int percent = kUnknown;
@@ -80,6 +83,14 @@ public:
     bool setBrightness(int percent);
     bool pressMedia(MediaKey key);
     bool launch(size_t index);
+
+    /// Sposta il puntatore del mouse rispetto a dov'è.
+    bool moveMouse(int x, int y);
+
+    bool click(MouseButton button);
+
+    /// Gira la rotellina: 120 è uno scatto, i valori positivi vanno verso l'alto.
+    bool scrollMouse(int amount);
 
 private:
     void handleLine(uint32_t nowMs);

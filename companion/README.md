@@ -47,11 +47,12 @@ target = "C:/Program Files/Editor/editor.exe"
 args = ["--new-window"]
 ```
 
-## Da dove arrivano i dati
+## Dati e controlli
 
-| Dato | Fonte | Limiti |
+| Voce | Fonte | Limiti |
 |---|---|---|
 | Volume | Uscita audio predefinita di Windows | |
+| Mouse | Trackpad della scheda | Non fa clic nelle finestre aperte come amministratore |
 | Riproduzione | Tasti multimediali di Windows | Risponde il programma che sta riproducendo |
 | Luminosità | WMI | Solo schermi integrati, non monitor esterni |
 | CPU e RAM | psutil | |
