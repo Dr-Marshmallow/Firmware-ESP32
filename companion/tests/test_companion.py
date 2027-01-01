@@ -4,8 +4,8 @@ import time
 import unittest
 from datetime import datetime
 from pathlib import Path
-from xml.etree import ElementTree
 from unittest import mock
+from xml.etree import ElementTree
 
 import serial
 
