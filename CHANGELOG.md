@@ -5,6 +5,11 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+## [0.3.0] - 2027-01-01
+
+La lettura delle schede SD, lo zoom con due dita e il LED sono stati provati solo nei test sul PC,
+non ancora sulla scheda reale.
+
 ### Aggiunto
 
 - **LED**: nuova sezione per accendere il LED RGB e sceglierne colore, saturazione e intensità.
