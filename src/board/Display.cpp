@@ -4,6 +4,12 @@
 
 #include "Pins.h"
 
+namespace {
+// Il vetro è montato con le colonne invertite. In LovyanGFX la rotazione 6 è quella
+// normale con l'asse X ribaltato (bit MX del registro MADCTL).
+constexpr uint8_t kMirrorX = 6;
+}  // namespace
+
 const uint8_t* Display::Panel::getInitCommands(uint8_t listno) const {
     // Formato: comando, numero di parametri (+ CMD_INIT_DELAY e millisecondi), parametri.
     static constexpr uint8_t kInit[] = {
@@ -53,6 +59,7 @@ Display::Display() {
         cfg.pin_rst = -1;
         cfg.panel_width = kWidth;
         cfg.panel_height = kHeight;
+        cfg.offset_rotation = kMirrorX;
         cfg.invert = true;  // Necessario con i pannelli IPS.
         cfg.rgb_order = false;
         cfg.bus_shared = false;
@@ -75,6 +82,8 @@ Display::Display() {
         cfg.freq = 400000;
         cfg.x_max = kWidth - 1;
         cfg.y_max = kHeight - 1;
+        // Il touch è già orientato come l'immagine: annulla il ribaltamento del pannello.
+        cfg.offset_rotation = kMirrorX;
         cfg.bus_shared = false;
         // Reset gestito in begin(); lettura a intervalli, come negli esempi Freenove.
         cfg.pin_rst = -1;

@@ -13,6 +13,10 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 - **PC Deck**: la temperatura della CPU è ora accanto alla sua percentuale.
 
+### Corretto
+
+- L'immagine sul display non è più specchiata e coincide con i punti toccati.
+
 ## [0.1.0-beta.1] - 2026-12-30
 
 Prima versione, preliminare: compila e supera i test sul PC, ma **non è ancora stata provata
