@@ -5,6 +5,8 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+## [0.6.0] - 2027-01-02
+
 La fotocamera richiede anche il nuovo programma per Windows: aprendo l'installer si aggiorna quello
 presente.
 
