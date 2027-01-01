@@ -1,9 +1,12 @@
 """Volume e luminosità di Windows. Va usato da un solo thread, con COM inizializzato."""
 
 import ctypes
+from ctypes import wintypes
 
+import comtypes
 import comtypes.client
-from pycaw.pycaw import AudioUtilities
+from pycaw.constants import EDataFlow, ERole
+from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
 
 
 class Volume:
@@ -11,8 +14,16 @@ class Volume:
 
     @staticmethod
     def _endpoint():
-        device = AudioUtilities.GetSpeakers()
-        return device.EndpointVolume if device else None
+        # AudioUtilities.GetSpeakers() legge anche tutte le proprietà dell'uscita, e impiega quasi
+        # due decimi di secondo: troppi per un ciclo che muove anche il mouse.
+        try:
+            device = AudioUtilities.GetDeviceEnumerator().GetDefaultAudioEndpoint(
+                EDataFlow.eRender.value, ERole.eMultimedia.value
+            )
+        except comtypes.COMError:
+            return None
+        interface = device.Activate(IAudioEndpointVolume._iid_, comtypes.CLSCTX_ALL, None)
+        return interface.QueryInterface(IAudioEndpointVolume)
 
     def read(self) -> tuple[int, bool] | None:
         """Volume da 0 a 100 e stato muto, o None senza uscite audio."""
@@ -45,25 +56,78 @@ def press_media_key(name: str) -> None:
 # Pulsanti del mouse: pressione e rilascio.
 MOUSE_BUTTONS = {"left": (0x02, 0x04), "right": (0x08, 0x10)}
 _MOUSEEVENTF_MOVE, _MOUSEEVENTF_WHEEL = 0x01, 0x800
+_MOUSEEVENTF_ABSOLUTE, _MOUSEEVENTF_VIRTUALDESK = 0x8000, 0x4000
+_VIRTUAL_SCREEN = (76, 77, 78, 79)  # Posizione e dimensioni dell'insieme degli schermi.
+_PER_MONITOR_AWARE_V2 = -4
 
 
 def _mouse_event(flags: int, x: int = 0, y: int = 0, data: int = 0) -> None:
     ctypes.windll.user32.mouse_event(flags, x, y, data, 0)
 
 
-def move_mouse(x: int, y: int) -> None:
-    """Sposta il puntatore rispetto a dov'è, con la velocità scelta in Windows."""
-    _mouse_event(_MOUSEEVENTF_MOVE, x, y)
+class Mouse:
+    """Mouse di Windows, comandato dal trackpad della scheda."""
+
+    def __init__(self):
+        self._rest = [0.0, 0.0]  # Frazioni di pixel non ancora applicate.
+        self._held: set[str] = set()
+
+    @property
+    def held(self) -> bool:
+        return bool(self._held)
+
+    def move(self, x: int, y: int) -> None:
+        """Sposta il puntatore di pochi punti, ingranditi come il resto dello schermo.
+
+        La posizione è assoluta: con quella relativa Windows aggiunge la propria accelerazione,
+        che su spostamenti così piccoli e frequenti dà un movimento a scatti.
+        """
+        user32 = ctypes.windll.user32
+        # Senza, con lo schermo ingrandito le coordinate sarebbero arrotondate.
+        user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(_PER_MONITOR_AWARE_V2))
+        scale = user32.GetDpiForSystem() / 96
+        point = wintypes.POINT()
+        if not user32.GetCursorPos(ctypes.byref(point)):
+            return  # Schermata protetta, es. una richiesta di amministratore.
+        left, top, width, height = (user32.GetSystemMetrics(i) for i in _VIRTUAL_SCREEN)
+        target = []
+        for axis, (step, now) in enumerate(((x, point.x), (y, point.y))):
+            exact = step * scale + self._rest[axis]
+            self._rest[axis] = exact - int(exact)
+            target.append(now + int(exact))
+        _mouse_event(
+            _MOUSEEVENTF_MOVE | _MOUSEEVENTF_ABSOLUTE | _MOUSEEVENTF_VIRTUALDESK,
+            normalize(target[0] - left, width),
+            normalize(target[1] - top, height),
+        )
+
+    def press(self, button: str, down: bool) -> None:
+        """Preme o rilascia un pulsante. Ripetere lo stato attuale non ha effetto."""
+        if down == (button in self._held):
+            return
+        _mouse_event(MOUSE_BUTTONS[button][0 if down else 1])
+        if down:
+            self._held.add(button)
+        else:
+            self._held.discard(button)
+
+    def release(self) -> None:
+        for button in tuple(self._held):
+            self.press(button, False)
+
+    def click(self, button: str) -> None:
+        self.press(button, True)
+        self.press(button, False)
+
+    def scroll(self, amount: int) -> None:
+        """Gira la rotellina: 120 è uno scatto verso l'alto."""
+        _mouse_event(_MOUSEEVENTF_WHEEL, data=amount)
 
 
-def click_mouse(button: str) -> None:
-    for flags in MOUSE_BUTTONS[button]:
-        _mouse_event(flags)
-
-
-def scroll_mouse(amount: int) -> None:
-    """Gira la rotellina: 120 è uno scatto verso l'alto."""
-    _mouse_event(_MOUSEEVENTF_WHEEL, data=amount)
+def normalize(position: int, size: int) -> int:
+    """Centro di un pixel nelle coordinate assolute di Windows, da 0 a 65535."""
+    position = max(0, min(size - 1, position))
+    return (2 * position + 1) * 65536 // (2 * size)
 
 
 class Brightness:

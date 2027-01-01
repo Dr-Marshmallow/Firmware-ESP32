@@ -56,7 +56,7 @@ void PcLink::handleLine(uint32_t nowMs) {
         state_.volume = readPercentOrUnknown(doc["vol"]);
         state_.brightness = readPercentOrUnknown(doc["bri"]);
         state_.mute = doc["mute"] | false;
-        state_.mouse = doc["mouse"] | false;
+        state_.mouse = doc["drag"] | false;
         ++stateRevision_;
     } else if (std::strcmp(type, "apps") == 0) {
         apps_.clear();
@@ -99,10 +99,12 @@ bool PcLink::moveMouse(int x, int y) {
                 std::snprintf(text, sizeof(text), "{\"t\":\"move\",\"x\":%d,\"y\":%d}\n", x, y));
 }
 
-bool PcLink::click(MouseButton button) {
-    char text[40];
-    const char* name = button == MouseButton::Left ? "left" : "right";
-    return send(text, std::snprintf(text, sizeof(text), "{\"t\":\"click\",\"v\":\"%s\"}\n", name));
+bool PcLink::pressMouse(MouseButton button, bool down) {
+    char text[56];
+    return send(text, std::snprintf(text, sizeof(text),
+                                    "{\"t\":\"button\",\"v\":\"%s\",\"down\":%s}\n",
+                                    button == MouseButton::Left ? "left" : "right",
+                                    down ? "true" : "false"));
 }
 
 bool PcLink::scrollMouse(int amount) { return sendValue("scroll", amount); }

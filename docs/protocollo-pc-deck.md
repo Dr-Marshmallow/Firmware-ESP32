@@ -20,7 +20,8 @@ iniziano con `{`, quelle non valide e i tipi che non conosce. Una riga ha al mas
 | `{"t":"brightness","v":70}` | Imposta la luminosità, da 0 a 100. |
 | `{"t":"media","v":"playpause"}` | Preme un tasto multimediale: `previous`, `playpause` o `next`. |
 | `{"t":"move","x":12,"y":-5}` | Sposta il puntatore del mouse rispetto a dov'è, al massimo di 2000 punti per asse. |
-| `{"t":"click","v":"left"}` | Fa clic con il pulsante `left` o `right`. |
+| `{"t":"button","v":"left","down":true}` | Preme, o con `false` rilascia, il pulsante `left` o `right`. Ripetuto ogni mezzo secondo mentre resta premuto. |
+| `{"t":"click","v":"left"}` | Fa clic. Inviato solo dal firmware 0.4.0. |
 | `{"t":"scroll","v":-40}` | Gira la rotellina: 120 è uno scatto verso l'alto. |
 | `{"t":"launch","v":2}` | Avvia l'applicazione in posizione 2, contando da 0. |
 
@@ -32,10 +33,13 @@ usa la scheda può fare tutto ciò che si fa con il mouse.
 
 | Messaggio | Significato |
 |---|---|
-| `{"t":"state","cpu":12,"ram":58,"temp":47,"gpu":18,"gputemp":46,"vol":40,"mute":false,"bri":70,"mouse":true}` | Stato del PC, inviato ogni secondo. `temp` e `gputemp` sono le temperature di CPU e GPU in °C, `cpu`, `gpu` e `ram` percentuali. Un valore non disponibile è `null`. `mouse` indica che il programma accetta i comandi del trackpad. Mentre il mouse si muove i valori restano quelli dell'ultima lettura. |
+| `{"t":"state","cpu":12,"ram":58,"temp":47,"gpu":18,"gputemp":46,"vol":40,"mute":false,"bri":70,"mouse":true,"drag":true}` | Stato del PC, inviato ogni secondo. `temp` e `gputemp` sono le temperature di CPU e GPU in °C, `cpu`, `gpu` e `ram` percentuali. Un valore non disponibile è `null`. `mouse` e `drag` indicano che il programma accetta i comandi del trackpad: il firmware 0.4.0 guarda il primo, i successivi il secondo. Mentre il mouse si muove i valori restano quelli dell'ultima lettura. |
 | `{"t":"apps","names":["Browser","Calcolatrice"]}` | Applicazioni avviabili, al massimo 12. |
 | `{"t":"claude","error":"","session":{"pct":6,"reset":"19:50, tra 4h 25m"},"week":{…}}` | Limiti del piano Claude: 5 ore e settimana. `error` non vuoto segnala che l'ultima lettura non è riuscita: i valori, se presenti, sono i precedenti. |
 | `{"t":"error","text":"…"}` | Avviso da mostrare, es. un'applicazione che non si avvia. |
+
+Il programma rilascia da solo un pulsante del mouse se il collegamento si chiude, o se la scheda non
+manda comandi del mouse per 2 secondi: così non resta mai premuto.
 
 Se non arriva nulla per 5 secondi, la scheda considera il PC scollegato.
 

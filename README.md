@@ -69,13 +69,14 @@ sempre necessario.
 
 ### Usare il trackpad
 
-Nella scheda **Trackpad** lo schermo comanda il mouse del PC. Serve il programma per Windows 0.4.0
+Nella scheda **Trackpad** lo schermo comanda il mouse del PC. Serve il programma per Windows 0.5.0
 o successivo.
 
 | Gesto | Effetto |
 |---|---|
 | Muovi un dito | Sposta il puntatore, più lontano se vai veloce |
 | Tocca con un dito | Clic sinistro; due tocchi rapidi fanno un doppio clic |
+| Tocca, ritocca subito e muovi | Trascina, finché alzi il dito |
 | Tocca con due dita | Clic destro |
 | Muovi due dita in verticale | Scorre la pagina |
 

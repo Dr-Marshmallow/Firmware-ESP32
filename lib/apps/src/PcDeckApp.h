@@ -18,6 +18,7 @@ public:
 
     void onStart(lv_obj_t* parent) override;
     void onTick(uint32_t nowMs) override;
+    void onStop() override;
 
 private:
     /// Cursore che invia al PC il valore scelto, senza inviarne troppi al secondo.
@@ -85,6 +86,8 @@ private:
 
     Trackpad trackpad_;
     lv_obj_t* padHint_ = nullptr;
+    bool padShown_ = false;
+    bool mouse_ = false;  ///< Il PC accetta i comandi del trackpad.
 
     uint32_t stateRevision_ = 0;
     uint32_t appsRevision_ = 0;

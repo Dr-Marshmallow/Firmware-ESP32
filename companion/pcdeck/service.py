@@ -13,15 +13,17 @@ from serial.tools import list_ports
 from . import controls, gpu, launcher, protocol, temperature
 from .claude_usage import UsageMonitor
 from .config import ConfigError, ConfigFile
-from .controls import Brightness, Volume
+from .controls import Brightness, Mouse, Volume
 
 log = logging.getLogger("pcdeck")
 
 STATE_SECONDS = 1.0
 RETRY_SECONDS = 3.0
-# Leggere il volume può richiedere due decimi di secondo: mentre si usa il mouse, e per questo
-# tempo dopo, si rimanda l'ultimo stato per non far scattare il puntatore.
+# Alcune letture possono essere lente: mentre si usa il mouse, e per questo tempo dopo, si
+# rimanda l'ultimo stato per non far scattare il puntatore.
 MOUSE_SECONDS = 0.5
+# Finché un pulsante è premuto la scheda lo ripete ogni mezzo secondo: se tace, si rilascia.
+HOLD_SECONDS = 2.0
 MOUSE_LIMIT = 2000  # Spostamento massimo di un messaggio.
 
 # Porta USB del firmware (seriale e unità con l'installer).
@@ -108,6 +110,7 @@ class Service:
         gpu_load,
         usage,
         control: Control | None = None,
+        mouse: Mouse | None = None,
     ):
         self._config_file = config_file
         self._volume = volume
@@ -116,6 +119,7 @@ class Service:
         self._gpu_load = gpu_load
         self._usage = usage
         self._control = control or Control()
+        self._mouse = mouse or Mouse()
         self._mouse_used = -MOUSE_SECONDS
         self._last_state: dict | None = None
         psutil.cpu_percent()  # La prima lettura serve solo come riferimento.
@@ -155,7 +159,9 @@ class Service:
             "vol": volume,
             "mute": mute,
             "bri": _attempt("luminosità", self._brightness.read),
+            # "mouse" vale per la versione 0.4.0 del firmware, "drag" per le successive.
             "mouse": True,
+            "drag": True,
         }
 
     def apps(self) -> dict:
@@ -181,7 +187,7 @@ class Service:
             _attempt("muto", lambda: self._volume.set_mute(message["v"]))
         elif kind == "media" and message.get("v") in tuple(controls.MEDIA_KEYS):
             controls.press_media_key(message["v"])
-        elif kind in ("move", "click", "scroll"):
+        elif kind in ("move", "button", "click", "scroll"):
             self._use_mouse(message)
         elif kind == "launch":
             return self._launch(message.get("v"))
@@ -193,12 +199,20 @@ class Service:
         if kind == "move":
             x, y = (protocol.integer(message, axis, MOUSE_LIMIT) for axis in ("x", "y"))
             if x is not None and y is not None:
-                controls.move_mouse(x, y)
+                self._mouse.move(x, y)
         elif kind == "scroll":
             if (amount := protocol.integer(message, "v", MOUSE_LIMIT)) is not None:
-                controls.scroll_mouse(amount)
+                self._mouse.scroll(amount)
         elif message.get("v") in tuple(controls.MOUSE_BUTTONS):
-            controls.click_mouse(message["v"])
+            if kind == "click":
+                self._mouse.click(message["v"])
+            elif isinstance(message.get("down"), bool):
+                self._mouse.press(message["v"], message["down"])
+
+    def release_mouse(self, silence: float = 0) -> None:
+        """Rilascia i pulsanti se la scheda tace da `silence` secondi."""
+        if self._mouse.held and time.monotonic() - self._mouse_used >= silence:
+            self._mouse.release()
 
     def _launch(self, index) -> list[dict]:
         apps = self._config_file.config.apps
@@ -254,6 +268,12 @@ class Service:
 
         Solleva SerialException se la scheda viene scollegata.
         """
+        try:
+            self._exchange(port)
+        finally:
+            self.release_mouse()  # Nessuno potrebbe più farlo.
+
+    def _exchange(self, port) -> None:
         claude = self.claude()
         for message in (self.apps(), claude, self.state()):
             port.write(protocol.encode(message))
@@ -266,6 +286,7 @@ class Service:
             replies = []
             for message in protocol.latest(lines):
                 replies += self.handle(message)
+            self.release_mouse(HOLD_SECONDS)
 
             now = time.monotonic()
             if now >= next_state:

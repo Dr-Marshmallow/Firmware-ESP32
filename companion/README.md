@@ -52,7 +52,7 @@ args = ["--new-window"]
 | Voce | Fonte | Limiti |
 |---|---|---|
 | Volume | Uscita audio predefinita di Windows | |
-| Mouse | Trackpad della scheda | Non fa clic nelle finestre aperte come amministratore |
+| Mouse | Trackpad della scheda | Non fa clic nelle finestre aperte come amministratore. Non usa la velocità del mouse scelta in Windows |
 | Riproduzione | Tasti multimediali di Windows | Risponde il programma che sta riproducendo |
 | Luminosità | WMI | Solo schermi integrati, non monitor esterni |
 | CPU e RAM | psutil | |

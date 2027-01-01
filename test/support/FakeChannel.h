@@ -16,6 +16,7 @@ public:
     }
 
     bool write(const char* data, size_t length) override {
+        if (full) return false;
         sent.append(data, length);
         return true;
     }
@@ -23,6 +24,7 @@ public:
     void receive(const std::string& text) { input_.insert(input_.end(), text.begin(), text.end()); }
 
     std::string sent;
+    bool full = false;  ///< Il PC non legge: non si può inviare nulla.
 
 private:
     std::deque<char> input_;

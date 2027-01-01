@@ -1,7 +1,10 @@
 #include <unity.h>
 
+#include <algorithm>
 #include <cstdlib>
-#include <cstring>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "../support/FakeChannel.h"
 #include "PcLink.h"
@@ -127,6 +130,11 @@ void test_sends_commands_only_when_connected() {
         f.channel.sent.c_str());
 }
 
+constexpr char kLeftDown[] = "{\"t\":\"button\",\"v\":\"left\",\"down\":true}\n";
+constexpr char kLeftUp[] = "{\"t\":\"button\",\"v\":\"left\",\"down\":false}\n";
+constexpr char kRightClick[] =
+    "{\"t\":\"button\",\"v\":\"right\",\"down\":true}\n{\"t\":\"button\",\"v\":\"right\",\"down\":false}\n";
+
 /// Trackpad con il PC collegato e una lettura ogni 10 ms.
 struct PadFixture : Fixture {
     Trackpad pad{link};
@@ -135,64 +143,151 @@ struct PadFixture : Fixture {
     PadFixture() {
         receive(kState, now);
         channel.sent.clear();
-        pad.begin(now);
+    }
+    void wait(uint32_t ms) {
+        for (const uint32_t end = now + ms; now < end; now += 10) pad.update(now);
     }
     void track(int count, int x, int y) {
         pad.track({{x, y}, {x + 60, y}}, count, now);
-        now += 10;
+        wait(10);
     }
-    void end() { pad.end(now); }
-    const char* sent() const { return channel.sent.c_str(); }
+    void tap(int count = 1) {
+        pad.begin(now);
+        for (int i = 0; i < 5; ++i) track(count, 50, 50);
+        pad.end(now);
+    }
+    /// Un dito che parte da 50 e si sposta di `step` pixel a ogni lettura.
+    void drag(int readings, int step) {
+        pad.begin(now);
+        for (int i = 0; i <= readings; ++i) track(1, 50 + step * i, 50);
+    }
+    std::string take() { return std::exchange(channel.sent, ""); }
 };
 
+/// Spostamenti orizzontali inviati.
+std::vector<int> steps(const std::string& sent) {
+    std::vector<int> found;
+    for (size_t at = sent.find("\"x\":"); at != std::string::npos; at = sent.find("\"x\":", at + 1)) {
+        found.push_back(std::atoi(sent.c_str() + at + 4));
+    }
+    return found;
+}
+
+int total(const std::string& sent) {
+    int sum = 0;
+    for (const int step : steps(sent)) sum += step;
+    return sum;
+}
+
 void test_trackpad_taps_are_clicks() {
-    PadFixture one;
-    one.track(1, 50, 50);
-    one.track(1, 52, 49);
-    one.end();
-    TEST_ASSERT_EQUAL_STRING("{\"t\":\"click\",\"v\":\"left\"}\n", one.sent());
+    PadFixture f;
+    f.tap();
+    TEST_ASSERT_EQUAL_STRING(kLeftDown, f.take().c_str());
+    f.wait(Trackpad::kDragWindowMs + 10);
+    TEST_ASSERT_EQUAL_STRING(kLeftUp, f.take().c_str());
 
-    PadFixture two;  // Le dita non arrivano e non si alzano mai insieme.
-    two.track(1, 50, 50);
-    two.track(2, 50, 50);
-    two.track(2, 51, 50);
-    two.track(1, 111, 50);
-    two.track(1, 125, 60);
-    two.end();
-    TEST_ASSERT_EQUAL_STRING("{\"t\":\"click\",\"v\":\"right\"}\n", two.sent());
+    f.tap();  // Due tocchi rapidi: un doppio clic.
+    f.wait(100);
+    f.tap();
+    f.wait(1000);
+    TEST_ASSERT_EQUAL_STRING((std::string(kLeftDown) + kLeftUp + kLeftDown + kLeftUp).c_str(),
+                             f.take().c_str());
 
-    PadFixture slow;
-    slow.track(1, 50, 50);
-    slow.now += Trackpad::kTapMs;
-    slow.end();
-    TEST_ASSERT_EQUAL_STRING("", slow.sent());
+    f.pad.begin(f.now);  // Due dita non arrivano e non si alzano mai insieme.
+    f.track(1, 50, 50);
+    f.track(2, 50, 50);
+    f.track(2, 51, 50);
+    f.track(1, 111, 50);
+    f.track(1, 125, 60);
+    f.pad.end(f.now);
+    f.wait(1000);
+    TEST_ASSERT_EQUAL_STRING(kRightClick, f.take().c_str());
+
+    f.pad.begin(f.now);  // Un tocco lungo non è un clic.
+    f.track(1, 50, 50);
+    f.now += Trackpad::kTapMs;
+    f.pad.end(f.now);
+    f.wait(1000);
+    TEST_ASSERT_EQUAL_STRING("", f.take().c_str());
+}
+
+void test_trackpad_drags_after_a_tap() {
+    PadFixture f;
+    f.tap();
+    f.wait(100);
+    f.drag(100, 2);
+    std::string sent = f.take();
+    TEST_ASSERT_EQUAL(0, sent.find(kLeftDown));
+    TEST_ASSERT_EQUAL(std::string::npos, sent.find(kLeftUp));
+    TEST_ASSERT_GREATER_THAN(100, total(sent));
+    // La pressione si ripete, così il PC sa che la scheda è ancora lì.
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, sent.find(kLeftDown, 1));
+    f.pad.end(f.now);
+    TEST_ASSERT_EQUAL_STRING(kLeftUp, f.take().c_str());
+    f.wait(1000);
+    TEST_ASSERT_EQUAL_STRING("", f.take().c_str());
+
+    f.drag(50, 2);  // Senza il tocco prima, si muove soltanto.
+    f.pad.end(f.now);
+    TEST_ASSERT_EQUAL(std::string::npos, f.take().find("button"));
+}
+
+void test_trackpad_never_leaves_the_button_down() {
+    PadFixture f;
+    f.tap();
+    f.drag(20, 3);
+    f.take();
+    f.pad.cancel();  // Tocco interrotto o app chiusa.
+    TEST_ASSERT_EQUAL_STRING(kLeftUp, f.take().c_str());
+
+    f.tap();
+    f.drag(20, 3);
+    f.take();
+    f.channel.full = true;  // Il rilascio non parte subito, ma non va perso.
+    f.pad.end(f.now);
+    f.wait(50);
+    f.channel.full = false;
+    f.wait(20);
+    TEST_ASSERT_EQUAL_STRING(kLeftUp, f.take().c_str());
+
+    f.tap();
+    f.track(1, 50, 50);
+    f.pad.begin(f.now);
+    f.track(1, 50, 50);
+    f.track(2, 50, 50);  // Un secondo dito interrompe il trascinamento.
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, (f.wait(10), f.take()).find(kLeftUp));
 }
 
 void test_trackpad_moves_faster_with_speed_and_scrolls() {
-    PadFixture slow;
-    for (int i = 0; i <= 50; ++i) slow.track(1, 50 + i, 50);
-    slow.end();
-    PadFixture fast;
-    for (int i = 0; i <= 5; ++i) fast.track(1, 50 + 10 * i, 50);
-    fast.end();
-    const auto total = [](const std::string& sent) {
-        int sum = 0;
-        for (size_t at = sent.find("\"x\":"); at != std::string::npos; at = sent.find("\"x\":", at + 1)) {
-            sum += std::atoi(sent.c_str() + at + 4);
-        }
-        return sum;
-    };
-    TEST_ASSERT_NULL(std::strstr(slow.sent(), "click"));
-    TEST_ASSERT_GREATER_THAN(40, total(slow.channel.sent));
-    TEST_ASSERT_GREATER_THAN(2 * total(slow.channel.sent), total(fast.channel.sent));
+    PadFixture f;
+    f.drag(100, 1);
+    f.pad.end(f.now);
+    const int slow = total(f.take());
+    f.drag(10, 10);
+    f.pad.end(f.now);
+    const int fast = total(f.take());
+    TEST_ASSERT_GREATER_THAN(90, slow);
+    TEST_ASSERT_GREATER_THAN(2 * slow, fast);
 
-    PadFixture scroll;
-    scroll.track(2, 50, 50);
-    scroll.track(2, 50, 40);
-    scroll.track(1, 50, 20);  // Il dito rimasto non muove il puntatore.
-    scroll.track(1, 90, 20);
-    scroll.end();
-    TEST_ASSERT_EQUAL_STRING("{\"t\":\"scroll\",\"v\":-40}\n", scroll.sent());
+    f.pad.begin(f.now);
+    for (int i = 0; i < 20; ++i) f.track(2, 50, 200 - 5 * i);
+    f.track(1, 50, 20);  // Il dito rimasto non muove il puntatore.
+    f.track(1, 90, 20);
+    f.pad.end(f.now);
+    const std::string sent = f.take();
+    TEST_ASSERT_EQUAL(0, sent.find("{\"t\":\"scroll\",\"v\":-"));
+    TEST_ASSERT_EQUAL(std::string::npos, sent.find("move"));
+}
+
+/// Il touch aggiorna il punto più di rado delle letture: il puntatore deve restare fluido.
+void test_trackpad_smooths_a_slow_touch_panel() {
+    PadFixture f;
+    f.pad.begin(f.now);
+    for (int i = 0; i < 60; ++i) f.track(1, 20 + i / 3 * 9, 50);
+    const std::vector<int> moves = steps(f.take());
+    TEST_ASSERT_GREATER_THAN(40, moves.size());  // Si muove a ogni lettura, non una su tre.
+    const auto [low, high] = std::minmax_element(moves.begin() + 20, moves.end());
+    TEST_ASSERT_LESS_THAN(4 * *low, *high);
 }
 
 int main() {
@@ -207,6 +302,9 @@ int main() {
     RUN_TEST(test_disconnects_after_timeout);
     RUN_TEST(test_sends_commands_only_when_connected);
     RUN_TEST(test_trackpad_taps_are_clicks);
+    RUN_TEST(test_trackpad_drags_after_a_tap);
+    RUN_TEST(test_trackpad_never_leaves_the_button_down);
+    RUN_TEST(test_trackpad_smooths_a_slow_touch_panel);
     RUN_TEST(test_trackpad_moves_faster_with_speed_and_scrolls);
     return UNITY_END();
 }

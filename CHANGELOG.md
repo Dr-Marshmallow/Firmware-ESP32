@@ -5,6 +5,21 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+Il trackpad richiede anche il nuovo programma per Windows: aprendo l'installer si aggiorna quello
+presente.
+
+### Aggiunto
+
+- **Trackpad**: trascinamento. Tocca, ritocca subito e muovi il dito; alzandolo il pulsante si
+  rilascia. Si rilascia anche se la scheda si scollega.
+
+### Corretto
+
+- **Trackpad**: il puntatore andava a scatti. Ora segue il dito con un movimento filtrato, senza
+  l'accelerazione di Windows.
+- **PC Deck per Windows**: la lettura del volume non blocca più il programma per quasi due decimi
+  di secondo ogni secondo.
+
 ## [0.4.0] - 2027-01-01
 
 Il trackpad richiede anche il nuovo programma per Windows: aprendo l'installer si aggiorna quello

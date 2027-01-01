@@ -12,7 +12,7 @@ constexpr uint32_t kNoticeMs = 4000;
 constexpr int32_t kTabBarHeight = 38;
 constexpr int kMinBrightness = 5;
 /// Lettura del touch mentre si usa il trackpad: quella normale darebbe un puntatore a scatti.
-constexpr uint32_t kPadReadMs = 10;
+constexpr uint32_t kPadReadMs = 8;
 
 void makeColumn(lv_obj_t* page, int32_t gap) {
     lv_obj_set_flex_flow(page, LV_FLEX_FLOW_COLUMN);
@@ -174,7 +174,7 @@ void PcDeckApp::buildTrackpad(lv_obj_t* page) {
         lv_obj_add_event_cb(pad, onPadTouched, code, this);
     }
     padHint_ = lv_label_create(pad);
-    lv_obj_set_width(padHint_, 200);
+    lv_obj_set_width(padHint_, lv_pct(90));
     lv_obj_set_style_text_align(padHint_, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_color(padHint_, lv_palette_main(LV_PALETTE_GREY), 0);
     lv_obj_center(padHint_);
@@ -256,7 +256,10 @@ PcDeckApp::Meter PcDeckApp::createMeter(lv_obj_t* parent, const char* name, bool
 
 // --- Aggiornamento ----------------------------------------------------------
 
+void PcDeckApp::onStop() { trackpad_.cancel(); }
+
 void PcDeckApp::onTick(uint32_t nowMs) {
+    trackpad_.update(nowMs);
     lv_obj_set_hidden(tabs_, !pc_.connected());
     lv_obj_set_hidden(waiting_, pc_.connected());
 
@@ -285,9 +288,15 @@ void PcDeckApp::showState(uint32_t nowMs) {
     const PcState& state = pc_.state();
     updateSlider(volume_, state.volume, nowMs);
     updateSlider(brightness_, state.brightness, nowMs);
-    lv_label_set_text(padHint_, state.mouse ? "Un dito: sposta il puntatore, tocca per il clic sinistro\n\n"
-                                              "Due dita: scorri la pagina, tocca per il clic destro"
-                                            : "Per usare il trackpad aggiorna PC Deck sul PC");
+    if (!padShown_ || mouse_ != state.mouse) {
+        padShown_ = true;
+        mouse_ = state.mouse;
+        lv_label_set_text(padHint_,
+                          mouse_ ? "Un dito: sposta il puntatore, tocca per il clic sinistro\n\n"
+                                   "Tocca, ritocca subito e muovi: trascina\n\n"
+                                   "Due dita: scorri la pagina, tocca per il clic destro"
+                                 : "Per usare il trackpad aggiorna PC Deck sul PC");
+    }
     lv_label_set_text(muteIcon_, state.mute ? LV_SYMBOL_MUTE : LV_SYMBOL_VOLUME_MAX);
     showMeter(cpu_, state.cpu, state.temperature);
     showMeter(gpu_, state.gpu, state.gpuTemperature);
@@ -396,7 +405,11 @@ void PcDeckApp::onPadTouched(lv_event_t* event) {
         }
         default:
             lv_timer_set_period(reading, LV_DEF_REFR_PERIOD);
-            if (lv_event_get_code(event) == LV_EVENT_RELEASED) self->trackpad_.end(now);
+            if (lv_event_get_code(event) == LV_EVENT_RELEASED) {
+                self->trackpad_.end(now);
+            } else {
+                self->trackpad_.cancel();
+            }
             break;
     }
 }

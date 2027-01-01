@@ -29,7 +29,7 @@ struct PcState {
     int volume = kUnknown;
     int brightness = kUnknown;
     bool mute = false;
-    bool mouse = false;  ///< Il programma sul PC è abbastanza recente da muovere il mouse.
+    bool mouse = false;  ///< Il programma sul PC è abbastanza recente per il trackpad.
 };
 
 /// Tasti multimediali del PC.
@@ -87,7 +87,8 @@ public:
     /// Sposta il puntatore del mouse rispetto a dov'è.
     bool moveMouse(int x, int y);
 
-    bool click(MouseButton button);
+    /// Preme o rilascia un pulsante del mouse.
+    bool pressMouse(MouseButton button, bool down);
 
     /// Gira la rotellina: 120 è uno scatto, i valori positivi vanno verso l'alto.
     bool scrollMouse(int amount);

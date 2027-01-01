@@ -253,24 +253,35 @@ void test_pc_deck_trackpad() {
     pcSends();
     tapLabel("Trackpad");
     TEST_ASSERT_NOT_NULL(findLabel("aggiorna PC Deck sul PC"));
-    channel.receive("{\"t\":\"state\",\"cpu\":1,\"mouse\":true}\n");
+    channel.receive("{\"t\":\"state\",\"cpu\":1,\"drag\":true}\n");
     run(100);
     snapshot("pc-deck-trackpad");
     TEST_ASSERT_NOT_NULL(findLabel("Un dito"));
     channel.sent.clear();
     tap(120, 150);
-    TEST_ASSERT_EQUAL_STRING("{\"t\":\"click\",\"v\":\"left\"}\n", channel.sent.c_str());
+    const std::string left = "{\"t\":\"button\",\"v\":\"left\",\"down\":";
+    TEST_ASSERT_EQUAL_STRING((left + "true}\n" + left + "false}\n").c_str(), channel.sent.c_str());
     channel.sent.clear();
     spread = 60;
     tap(100, 150);
     spread = 0;
-    TEST_ASSERT_EQUAL_STRING("{\"t\":\"click\",\"v\":\"right\"}\n", channel.sent.c_str());
+    TEST_ASSERT_EQUAL(0, channel.sent.find("{\"t\":\"button\",\"v\":\"right\",\"down\":true}"));
     channel.sent.clear();
     touch(60, 120);
+    touch(100, 120);
     touch(150, 120);
     release();
     TEST_ASSERT_NOT_NULL(std::strstr(channel.sent.c_str(), "{\"t\":\"move\",\"x\":"));
-    TEST_ASSERT_NULL(std::strstr(channel.sent.c_str(), "click"));
+    TEST_ASSERT_NULL(std::strstr(channel.sent.c_str(), "button"));
+
+    // Chiudendo l'app subito dopo un tocco, il pulsante non resta premuto.
+    channel.sent.clear();
+    touch(120, 150);
+    pressed = false;
+    run(50);
+    apps.close();
+    run(50);
+    TEST_ASSERT_EQUAL_STRING((left + "true}\n" + left + "false}\n").c_str(), channel.sent.c_str());
 }
 
 void test_pc_deck_launches_apps_and_shows_errors() {

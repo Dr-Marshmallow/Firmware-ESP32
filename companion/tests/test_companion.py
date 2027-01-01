@@ -1,5 +1,6 @@
 import hashlib
 import tempfile
+import time
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -182,6 +183,47 @@ class GpuTest(unittest.TestCase):
         self.assertIsNone(gpu.busiest_engine([]))
 
 
+class MouseTest(unittest.TestCase):
+    def test_events_sent_to_windows(self):
+        with mock.patch("ctypes.windll") as windll:
+            mouse = controls.Mouse()
+            mouse.scroll(-40)
+            mouse.press("left", True)
+            mouse.press("left", True)  # Ripetuto finché è premuto.
+            self.assertTrue(mouse.held)
+            mouse.release()
+            mouse.release()
+            self.assertFalse(mouse.held)
+            mouse.click("right")
+        calls = [call.args for call in windll.user32.mouse_event.call_args_list]
+        self.assertEqual(
+            calls,
+            [(0x800, 0, 0, -40, 0)] + [(flag, 0, 0, 0, 0) for flag in (0x02, 0x04, 0x08, 0x10)],
+        )
+
+    def test_movement_is_exact_and_scaled(self):
+        with mock.patch("ctypes.windll") as windll:
+            user32 = windll.user32
+            user32.GetDpiForSystem.return_value = 144
+            user32.GetSystemMetrics.side_effect = lambda i: {76: 0, 77: 0, 78: 1920, 79: 1200}[i]
+
+            def cursor(pointer):
+                pointer._obj.x, pointer._obj.y = 100, 200
+                return True
+
+            user32.GetCursorPos.side_effect = cursor
+            mouse = controls.Mouse()
+            columns = []
+            for _ in range(2):  # Uno e mezzo per volta: il mezzo si recupera.
+                mouse.move(1, 0)
+                _flags, x, y, _data, _extra = user32.mouse_event.call_args.args
+                columns.append(x * 1920 // 65536)
+                self.assertEqual(y * 1200 // 65536, 200)
+        self.assertEqual(columns, [101, 102])
+        self.assertEqual(controls.normalize(-5, 1920), controls.normalize(0, 1920))
+        self.assertLess(controls.normalize(9999, 1920), 65536)
+
+
 class ServiceTest(unittest.TestCase):
     def setUp(self):
         self.app = config.AppEntry("Prova", "prova.exe")
@@ -190,7 +232,10 @@ class ServiceTest(unittest.TestCase):
         self.volume.read.return_value = (40, False)
         self.brightness.read.return_value = 70
         self.usage.message.return_value = {"t": "claude", "error": ""}
-        self.service = Service(self.file, self.volume, self.brightness, None, None, self.usage)
+        self.mouse = mock.Mock(held=False)
+        self.service = Service(
+            self.file, self.volume, self.brightness, None, None, self.usage, mouse=self.mouse
+        )
 
     def test_hello_returns_everything(self):
         replies = self.service.handle({"t": "hello", "v": 1})
@@ -233,47 +278,50 @@ class ServiceTest(unittest.TestCase):
                 press.assert_called_with(key)
 
     def test_mouse(self):
-        with (
-            mock.patch("pcdeck.controls.move_mouse") as move,
-            mock.patch("pcdeck.controls.click_mouse") as click,
-            mock.patch("pcdeck.controls.scroll_mouse") as scroll,
+        for message in (
+            {"t": "move", "x": 1},
+            {"t": "move", "x": "1", "y": 2},
+            {"t": "click", "v": "middle"},
+            {"t": "click", "v": ["left"]},
+            {"t": "button", "v": "left"},
+            {"t": "button", "v": "left", "down": 1},
+            {"t": "scroll", "v": True},
         ):
-            for message in (
-                {"t": "move", "x": 1},
-                {"t": "move", "x": "1", "y": 2},
-                {"t": "click", "v": "middle"},
-                {"t": "click", "v": ["left"]},
-                {"t": "scroll", "v": True},
-            ):
-                self.assertEqual(self.service.handle(message), [])
-            for function in (move, click, scroll):
-                function.assert_not_called()
-            self.service.handle({"t": "move", "x": -3, "y": 99999})
-            move.assert_called_once_with(-3, 2000)
-            self.service.handle({"t": "scroll", "v": -40})
-            scroll.assert_called_once_with(-40)
-            for button in ("left", "right"):
-                self.service.handle({"t": "click", "v": button})
-                click.assert_called_with(button)
+            self.assertEqual(self.service.handle(message), [])
+        for name in ("move", "press", "click", "scroll"):
+            getattr(self.mouse, name).assert_not_called()
+        self.service.handle({"t": "move", "x": -3, "y": 99999})
+        self.mouse.move.assert_called_once_with(-3, 2000)
+        self.service.handle({"t": "scroll", "v": -40})
+        self.mouse.scroll.assert_called_once_with(-40)
+        self.service.handle({"t": "click", "v": "right"})
+        self.mouse.click.assert_called_once_with("right")
+        for down in (True, False):
+            self.service.handle({"t": "button", "v": "left", "down": down})
+            self.mouse.press.assert_called_with("left", down)
 
     def test_state_is_not_read_while_the_mouse_moves(self):
         self.assertEqual(self.service.state()["vol"], 40)
         self.volume.read.return_value = (50, False)
-        with mock.patch("pcdeck.controls.move_mouse"):
-            self.service.handle({"t": "move", "x": 1, "y": 1})
+        self.service.handle({"t": "move", "x": 1, "y": 1})
         self.assertEqual(self.service.state()["vol"], 40)
         with mock.patch("pcdeck.service.MOUSE_SECONDS", 0):
             self.assertEqual(self.service.state()["vol"], 50)
 
-    def test_mouse_events_sent_to_windows(self):
-        with mock.patch("ctypes.windll") as windll:
-            controls.move_mouse(-3, 4)
-            controls.scroll_mouse(-40)
-            controls.click_mouse("right")
-        calls = [call.args for call in windll.user32.mouse_event.call_args_list]
-        self.assertEqual(
-            calls, [(1, -3, 4, 0, 0), (0x800, 0, 0, -40, 0), (8, 0, 0, 0, 0), (16, 0, 0, 0, 0)]
-        )
+    def test_mouse_button_is_released_when_the_board_disappears(self):
+        self.mouse.held = True
+        self.service.handle({"t": "button", "v": "left", "down": True})
+        self.service.release_mouse(silence=5)
+        self.mouse.release.assert_not_called()
+        with mock.patch("pcdeck.service.time.monotonic", return_value=time.monotonic() + 5):
+            self.service.release_mouse(silence=5)
+        self.mouse.release.assert_called_once_with()
+
+        port = mock.Mock(in_waiting=0)
+        port.read.side_effect = serial.SerialException("scollegata")
+        with self.assertRaises(serial.SerialException):
+            self.service.serve(port)
+        self.assertEqual(self.mouse.release.call_count, 2)
 
     def test_launch_uses_only_the_configured_app(self):
         with mock.patch("pcdeck.launcher.launch") as launch:
