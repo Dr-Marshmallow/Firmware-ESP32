@@ -23,7 +23,8 @@ il [versionamento semantico](https://semver.org/lang/it/).
 ### Modificato
 
 - **PC Deck**: CPU, GPU e RAM sono nella scheda Monitor, separate da volume, luminosità e
-  riproduzione, nella scheda Media. La temperatura della CPU è accanto alla sua percentuale.
+  riproduzione, nella scheda Media con cursori larghi quanto lo schermo. La temperatura
+  della CPU è accanto alla sua percentuale.
 - La porta USB ha nuovi identificativi: firmware e programma per Windows vanno aggiornati insieme.
 - Le partizioni della flash sono cambiate: il passaggio da una versione precedente va fatto via
   USB.

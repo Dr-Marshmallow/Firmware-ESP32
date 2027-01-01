@@ -222,7 +222,8 @@ void test_pc_deck_shows_state_and_sends_controls() {
     // Dopo un tocco il cursore non torna indietro per uno stato precedente del PC.
     channel.sent.clear();
     lv_area_t area;
-    lv_obj_t* slider = lv_obj_get_sibling(lv_obj_get_parent(findLabel(LV_SYMBOL_VOLUME_MAX)), -1);
+    lv_obj_t* slider = lv_obj_get_parent(findLabel("Volume: 40%"));
+    TEST_ASSERT_EQUAL(screenWidth() - 20, lv_obj_get_width(slider));
     lv_obj_get_coords(slider, &area);
     tap((area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2);
     TEST_ASSERT_NOT_NULL(std::strstr(channel.sent.c_str(), "{\"t\":\"volume\",\"v\":"));

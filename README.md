@@ -41,7 +41,7 @@ Le immagini sono disegnate dal codice del firmware durante i test sul PC, con da
 
 | Schermata principale | PC Deck: monitor | PC Deck: media |
 |:---:|:---:|:---:|
-| <img src="docs/images/schermata-principale.png" width="180" alt="Icone delle applicazioni installate"> | <img src="docs/images/pc-deck-monitor.png" width="180" alt="Uso e temperature di CPU, GPU e RAM"> | <img src="docs/images/pc-deck-media.png" width="180" alt="Volume, luminosità e pulsanti di riproduzione"> |
+| <img src="docs/images/schermata-principale.png" width="180" alt="Icone delle applicazioni installate"> | <img src="docs/images/pc-deck-monitor.png" width="180" alt="Uso e temperature di CPU, GPU e RAM"> | <img src="docs/images/pc-deck-media.png" width="180" alt="Cursori larghi quanto lo schermo, muto e riproduzione"> |
 
 | PC Deck: avvio di app | PC Deck: limiti di Claude |
 |:---:|:---:|

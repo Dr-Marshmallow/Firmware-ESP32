@@ -89,33 +89,31 @@ void PcDeckApp::buildMedia(lv_obj_t* page) {
     lv_obj_set_scrollable(page, false);
 
     createSlider(volume_, page, "Volume", &PcLink::setVolume);
-    lv_obj_t* mute = lv_button_create(lv_obj_get_parent(volume_.slider));
-    lv_obj_set_size(mute, 38, 30);
-    lv_obj_add_event_cb(mute, onMuteClicked, LV_EVENT_CLICKED, this);
-    muteIcon_ = lv_label_create(mute);
-    lv_label_set_text(muteIcon_, LV_SYMBOL_VOLUME_MAX);
-    lv_obj_center(muteIcon_);
-
     createSlider(brightness_, page, "Luminosità", &PcLink::setBrightness);
     // A zero alcuni schermi si spengono del tutto.
     lv_slider_set_range(brightness_.slider, kMinBrightness, 100);
 
     lv_obj_t* keys = createRow(page);
     lv_obj_set_style_pad_column(keys, 6, 0);
+    const auto addKey = [&](const char* symbol, lv_event_cb_t onClicked) {
+        lv_obj_t* key = lv_button_create(keys);
+        lv_obj_set_flex_grow(key, 1);
+        lv_obj_set_height(key, ui::isLandscape() ? 46 : 60);
+        lv_obj_set_style_pad_hor(key, 0, 0);
+        lv_obj_add_event_cb(key, onClicked, LV_EVENT_CLICKED, this);
+        lv_obj_t* icon = lv_label_create(key);
+        lv_label_set_text(icon, symbol);
+        lv_obj_set_style_text_font(icon, &ui_font_20, 0);
+        lv_obj_center(icon);
+        return icon;
+    };
+    muteIcon_ = addKey(LV_SYMBOL_VOLUME_MAX, onMuteClicked);
     // Il PC non comunica se qualcosa è in riproduzione: il tasto centrale mostra entrambi.
     constexpr const char* kSymbols[] = {LV_SYMBOL_PREV, LV_SYMBOL_PLAY LV_SYMBOL_PAUSE,
                                         LV_SYMBOL_NEXT};
     for (size_t i = 0; i < 3; ++i) {
-        lv_obj_t* key = lv_button_create(keys);
-        lv_obj_set_flex_grow(key, 1);
-        lv_obj_set_height(key, ui::isLandscape() ? 54 : 60);
-        lv_obj_set_style_pad_hor(key, 0, 0);
-        lv_obj_set_user_data(key, reinterpret_cast<void*>(i));
-        lv_obj_add_event_cb(key, onMediaClicked, LV_EVENT_CLICKED, this);
-        lv_obj_t* icon = lv_label_create(key);
-        lv_label_set_text(icon, kSymbols[i]);
-        lv_obj_set_style_text_font(icon, &ui_font_20, 0);
-        lv_obj_center(icon);
+        lv_obj_t* icon = addKey(kSymbols[i], onMediaClicked);
+        lv_obj_set_user_data(lv_obj_get_parent(icon), reinterpret_cast<void*>(i));
     }
 }
 
@@ -159,20 +157,17 @@ void PcDeckApp::createSlider(Slider& slider, lv_obj_t* parent, const char* name,
                              bool (PcLink::*send)(int)) {
     slider.name = name;
     slider.send = send;
-    // In orizzontale il nome sta accanto al cursore, così ogni controllo occupa una riga.
-    const bool landscape = ui::isLandscape();
-    if (!landscape) slider.label = lv_label_create(parent);
-    lv_obj_t* row = createRow(parent);
-    lv_obj_set_height(row, landscape ? 34 : 30);
-    if (landscape) {
-        slider.label = lv_label_create(row);
-        lv_obj_set_width(slider.label, 130);  // Fino a "Luminosità: 100%".
-    } else {
-        lv_obj_set_style_pad_left(row, 10, 0);
+    // Una barra alta e larga quanto la pagina, con il nome all'interno: si regola con il dito
+    // in un punto qualsiasi.
+    slider.slider = lv_slider_create(parent);
+    lv_obj_set_size(slider.slider, lv_pct(100), ui::isLandscape() ? 38 : 50);
+    for (const lv_part_t part : {LV_PART_MAIN, LV_PART_INDICATOR}) {
+        lv_obj_set_style_radius(slider.slider, 8, part);
     }
-    lv_obj_set_style_pad_column(row, 18, 0);
-    slider.slider = lv_slider_create(row);
-    lv_obj_set_flex_grow(slider.slider, 1);
+    lv_obj_set_style_bg_opa(slider.slider, LV_OPA_TRANSP, LV_PART_KNOB);
+    slider.label = lv_label_create(slider.slider);
+    lv_obj_set_style_text_color(slider.label, lv_color_white(), 0);
+    lv_obj_align(slider.label, LV_ALIGN_LEFT_MID, 12, 0);
     lv_obj_set_user_data(slider.slider, &slider);
     lv_obj_add_event_cb(slider.slider, onSliderChanged, LV_EVENT_VALUE_CHANGED, this);
     showSlider(slider, kUnknown);
