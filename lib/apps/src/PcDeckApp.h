@@ -31,7 +31,7 @@ private:
         uint32_t sentMs = 0;
     };
 
-    /// Riga con nome, valore e barra.
+    /// Barra con nome e valore, ed eventuale nota sotto.
     struct Meter {
         lv_obj_t* value = nullptr;
         lv_obj_t* bar = nullptr;
@@ -40,7 +40,6 @@ private:
 
     void buildMonitor(lv_obj_t* page);
     void buildMedia(lv_obj_t* page);
-    void buildClaude(lv_obj_t* page);
     void rebuildApps();
 
     void createSlider(Slider& slider, lv_obj_t* parent, const char* name,
@@ -76,7 +75,7 @@ private:
 
     lv_obj_t* appsPage_ = nullptr;
 
-    lv_obj_t* claudeError_ = nullptr;
+    lv_obj_t* claudeTitle_ = nullptr;  ///< Mostra anche l'ultimo errore di lettura.
     Meter session_;
     Meter week_;
 

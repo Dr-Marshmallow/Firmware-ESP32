@@ -8,7 +8,7 @@ richiede solo una classe e una riga nel registro.
 
 | App | Funzione |
 |---|---|
-| **PC Deck** | Uso di CPU, GPU e RAM, temperature, volume, luminosità e riproduzione multimediale, avvio di applicazioni, limiti di Claude |
+| **PC Deck** | Uso di CPU, GPU e RAM, temperature e limiti di Claude; volume, luminosità e riproduzione multimediale; avvio di applicazioni |
 | **Screen saver** | Acquario tropicale, caminetto e Game of Life a tutto schermo |
 | **Giochi** | Tetris, Prato fiorito e Blackjack |
 | **Impostazioni** | Luminosità e orientamento del display della scheda, calibrazione del tocco, test dello schermo, versione del firmware, memoria e batteria |
@@ -71,13 +71,9 @@ sempre necessario.
 
 Le immagini sono disegnate dal codice del firmware durante i test sul PC, con dati di esempio.
 
-| Schermata principale | PC Deck: monitor | PC Deck: media |
-|:---:|:---:|:---:|
-| <img src="docs/images/schermata-principale.png" width="180" alt="Icone delle applicazioni installate"> | <img src="docs/images/pc-deck-monitor.png" width="180" alt="Uso e temperature di CPU, GPU e RAM"> | <img src="docs/images/pc-deck-media.png" width="180" alt="Cursori larghi quanto lo schermo, muto e riproduzione"> |
-
-| PC Deck: avvio di app | PC Deck: limiti di Claude |
-|:---:|:---:|
-| <img src="docs/images/pc-deck-app.png" width="180" alt="Pulsanti che avviano le applicazioni del PC"> | <img src="docs/images/pc-deck-claude.png" width="180" alt="Percentuali usate e orari di reset"> |
+| Schermata principale | PC Deck: monitor | PC Deck: media | PC Deck: avvio di app |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/schermata-principale.png" width="180" alt="Icone delle applicazioni installate"> | <img src="docs/images/pc-deck-monitor.png" width="180" alt="Uso e temperature del PC e, in un blocco separato, limiti di Claude con gli orari di reset"> | <img src="docs/images/pc-deck-media.png" width="180" alt="Cursori larghi quanto lo schermo, muto e riproduzione"> | <img src="docs/images/pc-deck-app.png" width="180" alt="Pulsanti che avviano le applicazioni del PC"> |
 
 | Acquario | Caminetto | Game of Life |
 |:---:|:---:|:---:|

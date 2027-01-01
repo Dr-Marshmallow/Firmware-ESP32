@@ -210,7 +210,8 @@ void test_pc_deck_waits_for_the_pc() {
 
 void test_pc_deck_shows_state_and_sends_controls() {
     tapLabel("PC Deck");
-    pcSends();
+    pcSends("{\"t\":\"claude\",\"error\":\"\",\"session\":{\"pct\":6,\"reset\":\"19:50, tra 4h 26m\"},"
+            "\"week\":{\"pct\":63,\"reset\":\"dom 10:00, tra 4g 18h\"}}\n");
     snapshot("pc-deck-monitor");
     TEST_ASSERT_NOT_NULL(findLabel("47 °C   23%"));
     TEST_ASSERT_NOT_NULL(findLabel("46 °C   18%"));
@@ -268,12 +269,13 @@ void test_pc_deck_shows_claude_limits() {
     pcSends(
         "{\"t\":\"claude\",\"error\":\"\",\"session\":{\"pct\":6,\"reset\":\"19:50, tra 4h 26m\"},"
         "\"week\":{\"pct\":63,\"reset\":\"dom 10:00, tra 4g 18h\"}}\n");
-    tapLabel("Claude");
-    snapshot("pc-deck-claude");
+    TEST_ASSERT_NOT_NULL(findLabel("Limiti di Claude"));
     TEST_ASSERT_NOT_NULL(findLabel("6%"));
     TEST_ASSERT_NOT_NULL(findLabel("Reset: dom 10:00, tra 4g 18h"));
     pcSends("{\"t\":\"claude\",\"error\":\"Accesso a Claude scaduto\"}\n");
-    TEST_ASSERT_FALSE(lv_obj_is_hidden(findLabel("Accesso a Claude scaduto")));
+    snapshot("pc-deck-claude-error");
+    TEST_ASSERT_NOT_NULL(findLabel("Accesso a Claude scaduto"));
+    TEST_ASSERT_NULL(findLabel("Limiti di Claude"));
 }
 
 /// Sceglie un orientamento nelle Impostazioni, che restano aperte.
@@ -313,17 +315,14 @@ void test_main_pages_fit_without_scrolling() {
     TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(page));
     tapBack();
     tapLabel("PC Deck");
-    pcSends("{\"t\":\"claude\",\"error\":\"\",\"session\":{\"pct\":6,\"reset\":\"19:50\"},"
-            "\"week\":{\"pct\":63,\"reset\":\"dom 10:00\"}}\n");
+    pcSends("{\"t\":\"claude\",\"error\":\"\",\"session\":{\"pct\":6,\"reset\":\"19:50, tra 4h 26m\"},"
+            "\"week\":{\"pct\":63,\"reset\":\"dom 10:00, tra 4g 18h\"}}\n");
     lv_obj_t* monitor = lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(findLabel("RAM"))));
     TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(monitor));
     tapLabel("Media");
     lv_obj_t* keys = lv_obj_get_parent(lv_obj_get_parent(findLabel(LV_SYMBOL_NEXT)));
     lv_obj_t* media = lv_obj_get_parent(keys);
     TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(media));
-    tapLabel("Claude");
-    lv_obj_t* week = lv_obj_get_parent(findLabel("Reset: dom 10:00"));
-    TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(lv_obj_get_parent(week)));
 }
 
 void test_calibration_fixes_a_shifted_touch() {

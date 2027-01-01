@@ -28,10 +28,22 @@ lv_obj_t* createRow(lv_obj_t* parent) {
     return row;
 }
 
+/// Blocco della scheda Monitor: un titolo e le sue barre.
+lv_obj_t* createBlock(lv_obj_t* page) {
+    lv_obj_t* block = lv_obj_create(page);
+    lv_obj_remove_style_all(block);
+    lv_obj_set_size(block, lv_pct(100), LV_SIZE_CONTENT);
+    if (ui::isLandscape()) lv_obj_set_flex_grow(block, 1);
+    lv_obj_set_flex_flow(block, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(block, 5, 0);
+    return block;
+}
+
+/// Tonalità scure, su cui il testo bianco resta leggibile.
 lv_color_t levelColor(int value) {
-    if (value >= 80) return lv_palette_main(LV_PALETTE_RED);
-    if (value >= 50) return lv_palette_main(LV_PALETTE_AMBER);
-    return lv_palette_main(LV_PALETTE_GREEN);
+    if (value >= 80) return lv_palette_darken(LV_PALETTE_RED, 2);
+    if (value >= 50) return lv_palette_darken(LV_PALETTE_ORANGE, 3);
+    return lv_palette_darken(LV_PALETTE_GREEN, 2);
 }
 }  // namespace
 
@@ -57,7 +69,6 @@ void PcDeckApp::onStart(lv_obj_t* parent) {
     buildMonitor(lv_tabview_add_tab(tabs_, "Monitor"));
     buildMedia(lv_tabview_add_tab(tabs_, "Media"));
     appsPage_ = lv_tabview_add_tab(tabs_, "App");
-    buildClaude(lv_tabview_add_tab(tabs_, "Claude"));
 
     notice_ = lv_label_create(parent);
     lv_obj_set_width(notice_, 220);
@@ -77,11 +88,30 @@ void PcDeckApp::onStart(lv_obj_t* parent) {
 }
 
 void PcDeckApp::buildMonitor(lv_obj_t* page) {
-    makeColumn(page, ui::isLandscape() ? 14 : 24);
-    lv_obj_set_scrollable(page, false);
-    cpu_ = createMeter(page, "CPU", false);
-    gpu_ = createMeter(page, "GPU", false);
-    ram_ = createMeter(page, "RAM", false);
+    // Due blocchi divisi da una linea: uno sotto l'altro in verticale, affiancati in orizzontale.
+    const bool landscape = ui::isLandscape();
+    lv_obj_set_flex_flow(page, landscape ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_gap(page, landscape ? 8 : 10, 0);
+    lv_obj_set_style_pad_hor(page, 10, 0);
+    lv_obj_set_style_pad_ver(page, 8, 0);
+
+    lv_obj_t* computer = createBlock(page);
+    lv_label_set_text(lv_label_create(computer), "PC");
+    cpu_ = createMeter(computer, "CPU", false);
+    gpu_ = createMeter(computer, "GPU", false);
+    ram_ = createMeter(computer, "RAM", false);
+
+    lv_obj_t* line = lv_obj_create(page);
+    lv_obj_remove_style_all(line);
+    lv_obj_set_size(line, landscape ? 1 : lv_pct(100), landscape ? lv_pct(100) : 1);
+    lv_obj_set_style_bg_color(line, lv_palette_main(LV_PALETTE_GREY), 0);
+    lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
+
+    lv_obj_t* claude = createBlock(page);
+    claudeTitle_ = lv_label_create(claude);
+    lv_obj_set_width(claudeTitle_, lv_pct(100));
+    session_ = createMeter(claude, "5 ore", true);
+    week_ = createMeter(claude, "Settimana", true);
 }
 
 void PcDeckApp::buildMedia(lv_obj_t* page) {
@@ -115,14 +145,6 @@ void PcDeckApp::buildMedia(lv_obj_t* page) {
         lv_obj_t* icon = addKey(kSymbols[i], onMediaClicked);
         lv_obj_set_user_data(lv_obj_get_parent(icon), reinterpret_cast<void*>(i));
     }
-}
-
-void PcDeckApp::buildClaude(lv_obj_t* page) {
-    makeColumn(page, 22);
-    claudeError_ = lv_label_create(page);
-    lv_obj_set_width(claudeError_, lv_pct(100));
-    session_ = createMeter(page, "Limite di 5 ore", true);
-    week_ = createMeter(page, "Limite settimanale", true);
 }
 
 void PcDeckApp::rebuildApps() {
@@ -174,22 +196,27 @@ void PcDeckApp::createSlider(Slider& slider, lv_obj_t* parent, const char* name,
 }
 
 PcDeckApp::Meter PcDeckApp::createMeter(lv_obj_t* parent, const char* name, bool withNote) {
-    lv_obj_t* box = lv_obj_create(parent);
-    lv_obj_remove_style_all(box);
-    lv_obj_set_size(box, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(box, 4, 0);
-
+    // Il nome e il valore stanno dentro la barra, come nei cursori della scheda Media.
     Meter meter;
-    lv_obj_t* row = createRow(box);
-    lv_label_set_text(lv_label_create(row), name);
-    meter.value = lv_label_create(row);
-    lv_label_set_text(meter.value, "n/d");
-    meter.bar = lv_bar_create(box);
-    lv_obj_set_size(meter.bar, lv_pct(100), 12);
+    meter.bar = lv_bar_create(parent);
+    lv_obj_set_size(meter.bar, lv_pct(100), ui::isLandscape() && !withNote ? 32 : 20);
+    for (const lv_part_t part : {LV_PART_MAIN, LV_PART_INDICATOR}) {
+        lv_obj_set_style_radius(meter.bar, 6, part);
+    }
+    const auto addText = [&meter](const char* text, lv_align_t align, int32_t x) {
+        lv_obj_t* label = lv_label_create(meter.bar);
+        lv_label_set_text(label, text);
+        lv_obj_set_style_text_color(label, lv_color_white(), 0);
+        lv_obj_align(label, align, x, 0);
+        return label;
+    };
+    addText(name, LV_ALIGN_LEFT_MID, 6);
+    meter.value = addText("n/d", LV_ALIGN_RIGHT_MID, -6);
     if (withNote) {
-        meter.note = lv_label_create(box);
+        meter.note = lv_label_create(parent);
+        lv_obj_set_width(meter.note, lv_pct(100));
         lv_label_set_text(meter.note, "");
+        lv_obj_set_style_margin_top(meter.note, -3, 0);
     }
     return meter;
 }
@@ -259,8 +286,13 @@ void PcDeckApp::showMeter(const Meter& meter, int percent, int temperature) {
 void PcDeckApp::showClaude() {
     claudeRevision_ = pc_.claudeRevision();
     const ClaudeUsage& usage = pc_.claude();
-    lv_label_set_text(claudeError_, usage.error.c_str());
-    lv_obj_set_hidden(claudeError_, usage.error.empty());
+    // Un errore prende il posto del titolo: i valori restano quelli precedenti.
+    const bool failed = !usage.error.empty();
+    std::string title = failed ? usage.error : "Limiti di Claude";
+    if (title.find("Claude") == std::string::npos) title = "Claude: " + title;
+    lv_label_set_text(claudeTitle_, title.c_str());
+    lv_obj_set_style_text_color(
+        claudeTitle_, failed ? lv_palette_main(LV_PALETTE_AMBER) : lv_color_white(), 0);
 
     const auto show = [](const Meter& meter, const UsageWindow& window) {
         showMeter(meter, window.percent);

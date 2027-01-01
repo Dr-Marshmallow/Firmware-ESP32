@@ -5,6 +5,11 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+### Modificato
+
+- **PC Deck**: i limiti di Claude si trovano nella scheda **Monitor**, in un blocco separato da
+  quello del PC. La scheda **Claude** non c'è più.
+
 ## [0.3.0] - 2027-01-01
 
 ### Aggiunto
