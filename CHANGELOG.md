@@ -3,6 +3,12 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/) e le versioni
 il [versionamento semantico](https://semver.org/lang/it/).
 
+## [Non pubblicato]
+
+### Aggiunto
+
+- Licenza MIT, valida anche per le versioni precedenti, ed elenco dei componenti di terze parti.
+
 ## [0.2.0] - 2027-01-01
 
 ### Modificato

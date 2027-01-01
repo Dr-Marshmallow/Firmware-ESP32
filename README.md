@@ -146,6 +146,7 @@ companion/         programma per Windows
 test/              test eseguiti sul PC
 tools/             script di build, generatori della grafica e delle immagini
 docs/              documentazione
+licenses/          licenze dei componenti di terze parti
 ```
 
 Guide:
@@ -182,3 +183,8 @@ Le immagini di questo README si aggiornano con [`tools/readme_images.py`](tools/
 GitHub Actions ripete i test e pubblica la release con il firmware, il programma per Windows e
 le note prese dal changelog. Un tag con un suffisso, come `v1.2.0-beta.1`, crea una
 versione preliminare.
+
+## Licenza
+
+Il progetto è distribuito con licenza [MIT](LICENSE), valida anche per le versioni già pubblicate.
+Font e librerie di terze parti mantengono la propria: l'elenco è in [`licenses`](licenses/README.md).

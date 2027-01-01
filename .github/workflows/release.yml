@@ -36,6 +36,8 @@ jobs:
           mkdir dist
           mv firmware-merged.bin "dist/firmware-fnk0104b-$TAG.bin"
           mv companion-dist/Installa-PC-Deck.exe "dist/Installa-PC-Deck-$TAG.exe"
+          cp LICENSE dist/
+          zip -qr dist/licenze-terze-parti.zip licenses
           (cd dist && sha256sum -- * > SHA256SUMS.txt)
       - name: Crea la release
         run: |

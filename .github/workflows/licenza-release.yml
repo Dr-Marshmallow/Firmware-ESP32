@@ -1,0 +1,29 @@
+# Una tantum: aggiunge la licenza alle release pubblicate prima che il repository la avesse.
+name: Licenza nelle release
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/licenza-release.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          zip -qr licenze-terze-parti.zip licenses
+          for tag in v0.1.0-beta.1 v0.1.0 v0.2.0; do
+            gh release view "$tag" --json body --jq .body > notes.md
+            if ! grep -q "^### Licenza" notes.md; then
+              printf '\n### Licenza\n\nAnche questa versione è distribuita con licenza MIT: il testo è nel file `LICENSE` allegato.\nI componenti di terze parti mantengono la propria, in `licenze-terze-parti.zip`.\n' >> notes.md
+              gh release edit "$tag" --notes-file notes.md
+            fi
+            gh release upload "$tag" LICENSE licenze-terze-parti.zip --clobber
+          done
