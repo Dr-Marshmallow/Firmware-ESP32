@@ -31,6 +31,9 @@ Note:
   schermo è manuale. Se ne può collegare uno I2C al connettore di espansione.
 - Le colonne del pannello sono invertite rispetto al touch. La correzione, valida per tutte e
   quattro le rotazioni, è in `src/board/Display.cpp`.
+- Il punto letto può essere spostato rispetto a quello che si vuole toccare. Lo corregge la
+  calibrazione nelle Impostazioni (`TouchCorrection`), salvata nella memoria permanente; i valori
+  compaiono nel log con il prefisso `[touch]`.
 - La USB è quella integrata nell'ESP32-S3: non servono driver su Windows 10 e 11.
 
 ## USB

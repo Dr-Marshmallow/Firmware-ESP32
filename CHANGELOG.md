@@ -13,6 +13,7 @@ il [versionamento semantico](https://semver.org/lang/it/).
   memorizzati.
 - **PC Deck**: Gestione attività, Terminale, Claude e Pannello di controllo tra le applicazioni
   iniziali. Chi non ha modificato `config.toml` le riceve aggiornando il programma.
+- **Impostazioni**: calibrazione del tocco con quattro mirini.
 - **Orientamento orizzontale**: un pulsante in ogni schermata ruota l'interfaccia di un quarto di
   giro. Acquario e caminetto hanno sfondi più larghi.
 - **Installazione dalla scheda**: collegata a un PC nuovo, mostra un'unità con l'installer del

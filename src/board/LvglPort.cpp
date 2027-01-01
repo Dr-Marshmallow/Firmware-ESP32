@@ -7,6 +7,8 @@
 #include "UsbChannel.h"
 
 namespace {
+TouchCorrection touchCorrection;
+
 constexpr size_t kBufferLines = 40;
 constexpr size_t kBufferBytes = Display::kWidth * kBufferLines * sizeof(uint16_t);
 
@@ -26,8 +28,11 @@ void readTouch(lv_indev_t* indev, lv_indev_data_t* data) {
     int32_t x = 0;
     int32_t y = 0;
     if (display->getTouch(&x, &y)) {
-        data->point.x = x;
-        data->point.y = y;
+        int px = x;
+        int py = y;
+        touchCorrection.apply(px, py, display->width(), display->height());
+        data->point.x = px;
+        data->point.y = py;
         data->state = LV_INDEV_STATE_PRESSED;
     } else {
         data->state = LV_INDEV_STATE_RELEASED;
@@ -38,6 +43,10 @@ uint32_t tick() { return millis(); }
 
 void log(lv_log_level_t, const char* message) { usbSerial.print(message); }
 }  // namespace
+
+void lvglPortSetTouchCorrection(const TouchCorrection& correction) {
+    touchCorrection = correction;
+}
 
 void lvglPortRotate(Display& display, uint8_t quarterTurns) {
     display.waitDMA();

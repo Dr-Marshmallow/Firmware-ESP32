@@ -31,6 +31,16 @@ public:
     /// Ruota lo schermo di un quarto di giro e salva la scelta.
     void rotate();
 
+    /// Toglie la correzione del tocco, per calibrarlo sui punti originali.
+    void suspendTouchCorrection() { hal_.setTouchCorrection({}); }
+
+    /// Torna alla correzione salvata per la rotazione attuale.
+    void restoreTouchCorrection();
+
+    /// Applica e salva la correzione del tocco per la rotazione attuale. Vale anche per le
+    /// rotazioni mai calibrate: lo spostamento dipende da come si guarda e si tocca lo schermo.
+    void saveTouchCorrection(const TouchCorrection& correction);
+
 private:
     Hal& hal_;
     uint8_t brightness_ = kDefaultBrightness;

@@ -12,6 +12,12 @@ void DeviceHal::setBrightness(uint8_t percent) {
     display_.setBrightness(static_cast<uint8_t>(percent * 255 / 100));
 }
 
+void DeviceHal::setTouchCorrection(const TouchCorrection& correction) {
+    usbSerial.printf("[touch] correzione sx %d dx %d alto %d basso %d\n", correction.left,
+                     correction.right, correction.top, correction.bottom);
+    lvglPortSetTouchCorrection(correction);
+}
+
 void DeviceHal::setRotation(uint8_t quarterTurns) { lvglPortRotate(display_, quarterTurns); }
 
 SystemStatus DeviceHal::systemStatus() {

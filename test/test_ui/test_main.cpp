@@ -25,6 +25,7 @@ int screenHeight() { return lv_display_get_vertical_resolution(lv_display_get_de
 uint32_t now = 0;
 lv_point_t finger = {0, 0};
 bool pressed = false;
+lv_point_t touchError = {0, 0};  // Errore simulato del pannello touch.
 
 /// Come la scheda, ruotando adatta le dimensioni dell'interfaccia.
 class UiHal : public FakeHal {
@@ -123,7 +124,11 @@ void begin() {
     lv_indev_t* indev = lv_indev_create();
     lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(indev, [](lv_indev_t*, lv_indev_data_t* data) {
-        data->point = finger;
+        int x = finger.x + touchError.x;
+        int y = finger.y + touchError.y;
+        hal.touchCorrection.apply(x, y, screenWidth(), screenHeight());
+        data->point.x = x;
+        data->point.y = y;
         data->state = pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
     });
 
@@ -293,6 +298,46 @@ void test_main_pages_fit_without_scrolling() {
     TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(lv_obj_get_parent(week)));
 }
 
+void test_calibration_fixes_a_shifted_touch() {
+    const int width = screenWidth();
+    const int height = screenHeight();
+    const std::string key = "touch-" + std::to_string(settings.rotation());
+    touchError = {3, 14};  // Per premere un punto bisogna toccare più in alto.
+    tapLabel("Impostazioni");
+    tapLabel("Calibra il tocco");
+    snapshot("calibration");
+    tap(120, 120);  // Lontano dal mirino: non vale.
+    TEST_ASSERT_NOT_NULL(findLabel("ricominciamo"));
+    tap(30, 30);
+    tap(width - 31, 30);
+    tap(width - 31, height - 31);
+    TEST_ASSERT_NOT_NULL(findLabel("4 di 4"));
+    tap(30, height - 31);
+    TEST_ASSERT_NOT_NULL(findLabel("Calibrazione salvata"));
+    TEST_ASSERT_EQUAL(-14, hal.touchCorrection.top);
+    TEST_ASSERT_EQUAL(-3, hal.touchCorrection.left);
+    TEST_ASSERT_NOT_EQUAL(0, hal.stored[key]);
+    tapBack();
+
+    tapLabel("Test schermo");
+    touch(60, 200);
+    TEST_ASSERT_NOT_NULL(findLabel("x: 60  y: 200"));
+    release();
+    tapBack();
+
+    // Abbandonata a metà, resta quella di prima.
+    tapLabel("Impostazioni");
+    tapLabel("Calibra il tocco");
+    TEST_ASSERT_EQUAL(0, hal.touchCorrection.top);
+    run(21000);
+    TEST_ASSERT_NOT_NULL(findLabel("annullata"));
+    TEST_ASSERT_EQUAL(-14, hal.touchCorrection.top);
+    tapBack();
+
+    touchError = {0, 0};
+    settings.saveTouchCorrection({});
+}
+
 void test_display_test_shows_touch_position() {
     tapLabel("Test schermo");
     touch(60, 200);
@@ -450,6 +495,7 @@ void runAll() {
     RUN_TEST(test_pc_deck_launches_apps_and_shows_errors);
     RUN_TEST(test_pc_deck_shows_claude_limits);
     RUN_TEST(test_main_pages_fit_without_scrolling);
+    RUN_TEST(test_calibration_fixes_a_shifted_touch);
     RUN_TEST(test_display_test_shows_touch_position);
     RUN_TEST(test_screen_savers_fill_the_screen_until_touched);
     RUN_TEST(test_app_can_close_while_a_screen_saver_runs);

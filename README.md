@@ -13,13 +13,20 @@ richiede solo una classe e una riga nel registro.
 | **PC Deck** | Uso di CPU, GPU e RAM, temperature, volume, luminosità e riproduzione multimediale, avvio di applicazioni, limiti di Claude |
 | **Screen saver** | Acquario tropicale, caminetto e Game of Life a tutto schermo |
 | **Giochi** | Tetris, Prato fiorito e Blackjack |
-| **Impostazioni** | Luminosità del display della scheda |
+| **Impostazioni** | Luminosità del display della scheda, calibrazione del tocco |
 | **Sistema** | Versione del firmware, memoria, batteria |
 | **Test schermo** | Verifica di colori e tocco |
 
 Il pulsante in alto a destra ruota l'interfaccia di un quarto di giro, in ogni schermata, e la
 scelta resta memorizzata. La rotazione è manuale perché la scheda non ha un sensore di
 orientamento.
+
+### Calibrare il tocco
+
+Se devi premere più in alto o di lato rispetto a un elemento, apri **Impostazioni > Calibra il
+tocco** e tocca i quattro mirini come fai di solito. Basta una volta per tutte le rotazioni; se in
+una il tocco resta impreciso, ripeti la calibrazione con lo schermo girato in quel modo. Senza
+tocchi per 20 secondi si annulla.
 
 ## Collegare un PC
 
@@ -57,7 +64,7 @@ Le immagini sono disegnate dal codice del firmware durante i test sul PC, con da
 
 | Impostazioni | Sistema | Test schermo |
 |:---:|:---:|:---:|
-| <img src="docs/images/impostazioni.png" width="180" alt="Cursore della luminosità"> | <img src="docs/images/sistema.png" width="180" alt="Versione, memoria e batteria"> | <img src="docs/images/test-schermo.png" width="180" alt="Colori e angoli da toccare"> |
+| <img src="docs/images/impostazioni.png" width="180" alt="Cursore della luminosità e pulsante per calibrare il tocco"> | <img src="docs/images/sistema.png" width="180" alt="Versione, memoria e batteria"> | <img src="docs/images/test-schermo.png" width="180" alt="Colori e angoli da toccare"> |
 
 In orizzontale le schermate si dispongono su più colonne:
 

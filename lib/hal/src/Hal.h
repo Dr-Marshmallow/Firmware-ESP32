@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "TouchCorrection.h"
+
 /// Fotografia dello stato della scheda.
 struct SystemStatus {
     const char* firmware;
@@ -32,6 +34,9 @@ public:
     /// Ruota lo schermo di `quarterTurns` quarti di giro rispetto a quello verticale
     /// e adatta le dimensioni dell'interfaccia.
     virtual void setRotation(uint8_t quarterTurns) = 0;
+
+    /// Applica una correzione ai punti toccati da qui in poi.
+    virtual void setTouchCorrection(const TouchCorrection& correction) = 0;
 
     virtual SystemStatus systemStatus() = 0;
 
