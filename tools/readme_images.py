@@ -24,6 +24,10 @@ IMAGES = {
     "settings": "impostazioni",
     "system-info": "sistema",
     "display-test": "test-schermo",
+    "home-landscape": "schermata-principale-orizzontale",
+    "pc-deck-controls-landscape": "pc-deck-controlli-orizzontale",
+    "screen-saver-0-landscape": "acquario-orizzontale",
+    "screen-saver-1-landscape": "caminetto-orizzontale",
 }
 
 if len(sys.argv) != 2:

@@ -3,6 +3,9 @@
 La scheda e il programma `companion` si scambiano messaggi JSON sulla porta seriale USB,
 uno per riga, in UTF-8. Ogni messaggio ha il campo `t` (tipo).
 
+Il programma riconosce la scheda dagli identificativi USB `303A:4003` e tiene attivo il segnale
+DTR, senza il quale la scheda non invia nulla.
+
 Sulla stessa porta passano i log del firmware: chi riceve ignora le righe che non
 iniziano con `{`, quelle non valide e i tipi che non conosce. Una riga ha al massimo
 1023 byte.
@@ -30,3 +33,5 @@ La scheda non invia mai comandi o percorsi: indica solo una posizione nell'elenc
 | `{"t":"error","text":"…"}` | Avviso da mostrare, es. un'applicazione che non si avvia. |
 
 Se non arriva nulla per 5 secondi, la scheda considera il PC scollegato.
+
+Il primo messaggio valido fa anche scomparire l'[unità di installazione](hardware.md#usb).

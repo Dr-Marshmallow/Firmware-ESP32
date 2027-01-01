@@ -63,4 +63,8 @@ Il test `test_ui` apre e chiude da solo ogni app registrata.
   una funzione hardware, aggiungila a `Hal`, a `DeviceHal` e a `FakeHal`.
 - L'app esiste solo mentre è aperta. Ciò che deve continuare a funzionare in sottofondo è
   un servizio di `AppContext`, come `PcLink`.
+- **Prevedi le due orientazioni**: usa larghezze in percentuale o `ui::gridItemWidth()` e, se
+  serve, `ui::isLandscape()` da `UiLayout.h`. Ruotando lo schermo l'app viene chiusa e riaperta,
+  quindi `onStart()` trova sempre le dimensioni definitive. `test_ui` prova tutto in verticale e
+  in orizzontale.
 - Per i testi usa i font `ui_font_*`, che comprendono le lettere accentate.

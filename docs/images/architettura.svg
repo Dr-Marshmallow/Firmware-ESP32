@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 930 590" width="930" height="590" role="img" aria-labelledby="t d">
 <title id="t">Architettura del firmware</title>
-<desc id="d">Il programma companion sul PC legge Windows, i sensori e Claude Code e dialoga via USB con la scheda. Nel firmware AppManager apre le app, che usano pc_link e hal attraverso AppContext; i driver in src/board collegano questi moduli all&#x27;hardware.</desc>
+<desc id="d">Il programma companion sul PC legge Windows, i sensori e Claude Code e dialoga via USB con la scheda. Nel firmware AppManager apre le app, che usano pc_link e hal attraverso AppContext; i driver in src/board, tra cui l&#x27;unità USB con l&#x27;installer, collegano questi moduli all&#x27;hardware.</desc>
 <style>text{font-family:system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:13px;fill:#33424a}
 .h{font-weight:600;font-size:15px;fill:#14232b}.g{font-weight:600;fill:#4a6572}.c{text-anchor:middle}.r{text-anchor:end}
 .box{fill:#fff;stroke:#90a4ae}.app{fill:#e3f2fd;stroke:#1e88e5}.pc{fill:#fff8e1;stroke:#ffb300}
@@ -22,8 +22,8 @@
 <text x="127.5" y="289.5" class="c">limiti di utilizzo</text>
 <rect class="pc" x="30" y="470" width="195" height="85" rx="7"/>
 <text x="127.5" y="500.5" class="h c">companion</text>
-<text x="127.5" y="518.5" class="c">programma Python</text>
-<text x="127.5" y="535.5" class="c">in sottofondo</text>
+<text x="127.5" y="518.5" class="c">programma con icona</text>
+<text x="127.5" y="535.5" class="c">accanto all&#x27;orologio</text>
 <path class="l" d="M127 468 V313" marker-end="url(#a)" marker-start="url(#a)"/>
 <text x="139" y="388">legge</text>
 <text x="139" y="405">e comanda</text>
@@ -52,8 +52,9 @@
 <rect class="lay" x="345" y="435" width="555" height="130" rx="7"/>
 <text x="447" y="458" class="g">src/board · driver</text>
 <rect class="box" x="360" y="475" width="150" height="75" rx="7"/>
-<text x="435.0" y="509.0" class="h c">UsbChannel</text>
-<text x="435.0" y="527.0" class="c">porta USB</text>
+<text x="435.0" y="500.5" class="h c">UsbChannel</text>
+<text x="435.0" y="518.5" class="c">InstallerDrive: unità</text>
+<text x="435.0" y="535.5" class="c">con l&#x27;installer</text>
 <rect class="box" x="530" y="475" width="150" height="75" rx="7"/>
 <text x="605.0" y="500.5" class="h c">DeviceHal</text>
 <text x="605.0" y="518.5" class="c">memoria, batteria,</text>
@@ -72,5 +73,6 @@
 <path class="l" d="M227 512 H358" marker-end="url(#a)" marker-start="url(#a)"/>
 <text x="284" y="502" class="h c">USB</text>
 <text x="284" y="532" class="c">righe JSON</text>
+<text x="284" y="549" class="c">e installer</text>
 <text x="855" y="355" class="r">LVGL</text>
 </svg>

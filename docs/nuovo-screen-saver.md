@@ -31,8 +31,12 @@ private:
 ```
 
 `draw()` riceve i millisecondi trascorsi dal disegno precedente e restituisce `false` se
-l'immagine non è cambiata. I colori sono RGB565; `Rgb565.h` ed
+l'immagine non è cambiata. Lo schermo può essere 240×320 o 320×240: usa sempre
+`frame.width` e `frame.height`. I colori sono RGB565; `Rgb565.h` ed
 `Effects.h` contengono i calcoli più comuni.
+
+Se lo sfondo è un'immagine fissa, falla di 320×320 pixel e disegnala attraverso `Scene.h`: in
+verticale se ne vede la parte centrale, in orizzontale tutta la larghezza.
 
 ## 2. Registralo
 

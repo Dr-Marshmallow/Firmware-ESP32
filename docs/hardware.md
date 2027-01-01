@@ -27,4 +27,34 @@ Note:
 
 - Il pannello IPS richiede l'inversione dei colori.
 - Il touch risponde solo circa 300 ms dopo il reset.
-- La USB è quella integrata nell'ESP32-S3 (`303A:1001`): non servono driver su Windows 10 e 11.
+- La scheda non ha un accelerometro né altri sensori di orientamento: la rotazione dello
+  schermo è manuale. Se ne può collegare uno I2C al connettore di espansione.
+- Le colonne del pannello sono invertite rispetto al touch. La correzione, valida per tutte e
+  quattro le rotazioni, è in `src/board/Display.cpp`.
+- La USB è quella integrata nell'ESP32-S3: non servono driver su Windows 10 e 11.
+
+## USB
+
+Il firmware usa il controller USB OTG e si presenta come `303A:4003`, con due funzioni:
+
+| Funzione | Uso |
+|---|---|
+| Porta seriale | [Messaggi con il PC](protocollo-pc-deck.md) e log |
+| Lettore CD di sola lettura | Unità **PC Deck** con l'installer per Windows |
+
+Il disco è l'immagine ISO della partizione `installer`. Viene inserito se per 15 secondi dal
+collegamento il programma sul PC non risponde, ed espulso appena risponde. Torna disponibile al
+collegamento successivo. È un CD, e non una chiavetta, perché solo con i CD Windows propone di
+aprire l'installazione.
+
+Durante il caricamento del firmware la scheda passa al bootloader e diventa `303A:1001`, con
+un'altra porta COM: PlatformIO la cerca da solo.
+
+## Memoria flash
+
+| Partizione | Dimensione | Contenuto |
+|---|---|---|
+| `nvs` | 20 KB | Impostazioni |
+| `app0`, `app1` | 3 MB ciascuna | Firmware; la seconda è riservata agli aggiornamenti OTA |
+| `installer` | 9,75 MB | Unità di installazione di PC Deck |
+| `coredump` | 64 KB | Diagnosi dei blocchi |

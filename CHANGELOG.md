@@ -8,10 +8,23 @@ il [versionamento semantico](https://semver.org/lang/it/).
 ### Aggiunto
 
 - **PC Deck**: uso e temperatura della GPU.
+- **Orientamento orizzontale**: un pulsante in ogni schermata ruota l'interfaccia di un quarto di
+  giro. Acquario e caminetto hanno sfondi più larghi.
+- **Installazione dalla scheda**: collegata a un PC nuovo, mostra un'unità con l'installer del
+  programma per Windows.
+- **Programma per Windows**: icona accanto all'orologio per disattivarlo, riattivarlo e chiuderlo,
+  installazione e rimozione senza Python né diritti di amministratore.
 
 ### Modificato
 
 - **PC Deck**: la temperatura della CPU è ora accanto alla sua percentuale.
+- La porta USB ha nuovi identificativi: firmware e programma per Windows vanno aggiornati insieme.
+- Le partizioni della flash sono cambiate: il passaggio da una versione precedente va fatto via
+  USB.
+
+### Rimosso
+
+- `install.ps1`, sostituito dall'installer.
 
 ### Corretto
 

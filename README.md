@@ -4,8 +4,7 @@ Firmware modulare per la scheda **Freenove FNK0104B**: ESP32-S3 con display IPS 
 touch capacitivo. Dalla schermata principale si aprono le applicazioni, e aggiungerne una
 richiede solo una classe e una riga nel registro.
 
-> **Stato: versione preliminare.** Il firmware compila e supera i test sul PC, ma non è ancora
-> stato provato sulla scheda.
+> **Stato: versione preliminare.** Il firmware è in prova sulla scheda.
 
 ## Applicazioni
 
@@ -17,7 +16,25 @@ richiede solo una classe e una riga nel registro.
 | **Sistema** | Versione del firmware, memoria, batteria |
 | **Test schermo** | Verifica di colori e tocco |
 
-PC Deck richiede il programma per Windows in [`companion`](companion/README.md).
+Il pulsante in alto a destra ruota l'interfaccia di un quarto di giro, in ogni schermata, e la
+scelta resta memorizzata. La rotazione è manuale perché la scheda non ha un sensore di
+orientamento.
+
+## Collegare un PC
+
+PC Deck richiede un [programma per Windows](companion/README.md), che la scheda porta con sé:
+
+1. Collega la scheda al PC via USB e attendi circa 15 secondi.
+2. Compare l'unità **PC Deck**. Windows può proporre di aprire l'installazione; altrimenti
+   apri l'unità da Esplora file e fai doppio clic su `Installa-PC-Deck.exe`.
+3. Conferma. Non servono Python né diritti di amministratore.
+
+Da quel momento il programma parte con Windows e mostra un'icona accanto all'orologio, da cui
+si può disattivare, riattivare o chiudere. L'unità scompare quando il programma risponde.
+Windows non permette a un dispositivo USB di avviare programmi da solo: il primo clic è
+sempre necessario.
+
+## Schermate
 
 Le immagini sono disegnate dal codice del firmware durante i test sul PC, con dati di esempio.
 
@@ -33,6 +50,12 @@ Le immagini sono disegnate dal codice del firmware durante i test sul PC, con da
 |:---:|:---:|:---:|
 | <img src="docs/images/impostazioni.png" width="180" alt="Cursore della luminosità"> | <img src="docs/images/sistema.png" width="180" alt="Versione, memoria e batteria"> | <img src="docs/images/test-schermo.png" width="180" alt="Colori e angoli da toccare"> |
 
+In orizzontale le schermate si dispongono su più colonne:
+
+| Schermata principale | PC Deck | Acquario | Caminetto |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/schermata-principale-orizzontale.png" width="210" alt="Icone su tre colonne"> | <img src="docs/images/pc-deck-controlli-orizzontale.png" width="210" alt="Cursori a sinistra e stato del PC a destra"> | <img src="docs/images/acquario-orizzontale.png" width="210" alt="Barriera corallina a tutta larghezza"> | <img src="docs/images/caminetto-orizzontale.png" width="210" alt="Camino a tutta larghezza"> |
+
 ## Installare una versione pronta
 
 Le versioni pubblicate sono nella pagina
@@ -44,7 +67,8 @@ python -m pip install esptool
 python -m esptool --chip esp32s3 write-flash 0x0 firmware-fnk0104b-vX.Y.Z.bin
 ```
 
-Così si sostituisce tutto il contenuto della scheda, comprese le impostazioni salvate.
+Così si sostituisce tutto il contenuto della scheda, comprese le impostazioni salvate. Il file
+contiene anche l'installer di PC Deck.
 
 ## Compilare e caricare
 
@@ -58,8 +82,11 @@ pio device monitor      # mostra i log
 pio test -e native      # esegue i test sul PC, senza scheda (serve GCC)
 ```
 
-Prima di caricare chiudi il programma PC Deck, che occupa la porta USB. Se la scheda non
-viene riconosciuta, tieni premuto BOOT mentre la colleghi.
+Prima di caricare disattiva PC Deck dall'icona accanto all'orologio, perché occupa la porta
+USB. Se la scheda non viene riconosciuta, tieni premuto BOOT mentre la colleghi.
+
+L'installer contenuto nella scheda si crea e si carica a parte, perché cambia di rado e
+richiede un paio di minuti: vedi [PC Deck per Windows](companion/README.md#creare-linstaller).
 
 ## Architettura
 
@@ -68,6 +95,9 @@ viene riconosciuta, tieni premuto BOOT mentre la colleghi.
 Le app usano solo i servizi di `AppContext`, mai i driver. Nei test sul PC, `FakeHal` e
 `FakeChannel` prendono il posto della scheda e del collegamento USB, mentre il codice in `lib/`
 resta lo stesso, interfaccia compresa.
+
+Sulla porta USB la scheda presenta due dispositivi: la porta seriale dei messaggi e un lettore CD
+di sola lettura (`InstallerDrive`), che contiene l'installer.
 
 PC Deck e il programma per Windows dialogano così:
 
@@ -79,7 +109,7 @@ sono descritti nel [protocollo](docs/protocollo-pc-deck.md).
 ## Struttura
 
 ```text
-src/               avvio e driver della scheda (display, touch, USB, memoria)
+src/               avvio e driver della scheda (display, touch, USB, unità di installazione)
 lib/app_core/      ciclo di vita delle applicazioni
 lib/apps/          applicazioni e loro registro
 lib/ui/            schermata principale, cornice comune e font
@@ -104,7 +134,7 @@ Guide:
 - `main` contiene solo codice che compila e supera i test. Ogni novità nasce in un ramo
   `feature/…` o `fix/…`.
 - I messaggi dei commit seguono [Conventional Commits](https://www.conventionalcommits.org/it/).
-- A ogni push GitHub Actions compila il firmware ed esegue tutti i test.
+- A ogni push GitHub Actions compila firmware e programma per Windows ed esegue tutti i test.
 - Le versioni seguono il [versionamento semantico](https://semver.org/lang/it/) e sono
   mostrate dal firmware nell'app Sistema.
 - Password e chiavi non vanno mai nel repository.
