@@ -5,10 +5,15 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+## [0.7.0] - 2027-01-02
+
+Si aggiorna solo la scheda: il programma per Windows non cambia.
+
 ### Aggiunto
 
 - **Fonometro**: nuova sezione che misura i decibel con il microfono della scheda e mostra il grafico
-  degli ultimi 3 minuti. Senza una taratura i valori sono indicativi.
+  degli ultimi 3 minuti. I valori sono indicativi: non sono stati
+  confrontati con un fonometro vero.
 
 ## [0.6.0] - 2027-01-02
 
