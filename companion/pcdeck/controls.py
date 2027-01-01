@@ -1,5 +1,7 @@
 """Volume e luminosità di Windows. Va usato da un solo thread, con COM inizializzato."""
 
+import ctypes
+
 import comtypes.client
 from pycaw.pycaw import AudioUtilities
 
@@ -26,6 +28,18 @@ class Volume:
     def set_mute(self, mute: bool) -> None:
         if endpoint := self._endpoint():
             endpoint.SetMute(mute, None)
+
+
+# Codici dei tasti multimediali di Windows.
+MEDIA_KEYS = {"next": 0xB0, "previous": 0xB1, "playpause": 0xB3}
+_KEYEVENTF_EXTENDEDKEY, _KEYEVENTF_KEYUP = 1, 2
+
+
+def press_media_key(name: str) -> None:
+    """Preme un tasto multimediale: risponde il programma che sta riproducendo."""
+    key = MEDIA_KEYS[name]
+    for flags in (0, _KEYEVENTF_KEYUP):
+        ctypes.windll.user32.keybd_event(key, 0, _KEYEVENTF_EXTENDEDKEY | flags, 0)
 
 
 class Brightness:

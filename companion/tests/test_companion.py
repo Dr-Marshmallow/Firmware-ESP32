@@ -205,7 +205,10 @@ class ServiceTest(unittest.TestCase):
         self.brightness.set.assert_called_once_with(30)
 
     def test_invalid_commands_do_nothing(self):
-        with mock.patch("pcdeck.launcher.launch") as launch:
+        with (
+            mock.patch("pcdeck.launcher.launch") as launch,
+            mock.patch("pcdeck.controls.press_media_key") as press,
+        ):
             for message in (
                 {"t": "volume", "v": "alto"},
                 {"t": "volume"},
@@ -213,12 +216,21 @@ class ServiceTest(unittest.TestCase):
                 {"t": "launch", "v": -1},
                 {"t": "launch", "v": 1},
                 {"t": "launch", "v": "cmd.exe"},
+                {"t": "media", "v": "stop"},
+                {"t": "media", "v": ["next"]},
                 {"t": "sconosciuto"},
             ):
                 self.assertEqual(self.service.handle(message), [])
             launch.assert_not_called()
+            press.assert_not_called()
         self.volume.set.assert_not_called()
         self.volume.set_mute.assert_not_called()
+
+    def test_media_keys(self):
+        with mock.patch("pcdeck.controls.press_media_key") as press:
+            for key in ("previous", "playpause", "next"):
+                self.assertEqual(self.service.handle({"t": "media", "v": key}), [])
+                press.assert_called_with(key)
 
     def test_launch_uses_only_the_configured_app(self):
         with mock.patch("pcdeck.launcher.launch") as launch:

@@ -15,7 +15,8 @@ from PIL import Image
 OUTPUT = Path(__file__).resolve().parents[1] / "docs/images"
 IMAGES = {
     "home": "schermata-principale",
-    "pc-deck-controls": "pc-deck-controlli",
+    "pc-deck-monitor": "pc-deck-monitor",
+    "pc-deck-media": "pc-deck-media",
     "pc-deck-apps": "pc-deck-app",
     "pc-deck-claude": "pc-deck-claude",
     "screen-saver-0": "acquario",
@@ -28,7 +29,7 @@ IMAGES = {
     "system-info": "sistema",
     "display-test": "test-schermo",
     "home-landscape": "schermata-principale-orizzontale",
-    "pc-deck-controls-landscape": "pc-deck-controlli-orizzontale",
+    "pc-deck-media-landscape": "pc-deck-media-orizzontale",
     "screen-saver-0-landscape": "acquario-orizzontale",
     "screen-saver-1-landscape": "caminetto-orizzontale",
 }

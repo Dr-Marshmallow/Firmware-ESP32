@@ -10,7 +10,7 @@ richiede solo una classe e una riga nel registro.
 
 | App | Funzione |
 |---|---|
-| **PC Deck** | Volume e luminosità del PC, uso di CPU, GPU e RAM, temperature, avvio di applicazioni, limiti di Claude |
+| **PC Deck** | Uso di CPU, GPU e RAM, temperature, volume, luminosità e riproduzione multimediale, avvio di applicazioni, limiti di Claude |
 | **Screen saver** | Acquario tropicale, caminetto e Game of Life a tutto schermo |
 | **Giochi** | Tetris, Prato fiorito e Blackjack |
 | **Impostazioni** | Luminosità del display della scheda |
@@ -39,9 +39,13 @@ sempre necessario.
 
 Le immagini sono disegnate dal codice del firmware durante i test sul PC, con dati di esempio.
 
-| Schermata principale | PC Deck: controlli | PC Deck: avvio di app | PC Deck: limiti di Claude |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/images/schermata-principale.png" width="180" alt="Icone delle applicazioni installate"> | <img src="docs/images/pc-deck-controlli.png" width="180" alt="Volume, luminosità, CPU, GPU e RAM"> | <img src="docs/images/pc-deck-app.png" width="180" alt="Pulsanti che avviano le applicazioni del PC"> | <img src="docs/images/pc-deck-claude.png" width="180" alt="Percentuali usate e orari di reset"> |
+| Schermata principale | PC Deck: monitor | PC Deck: media |
+|:---:|:---:|:---:|
+| <img src="docs/images/schermata-principale.png" width="180" alt="Icone delle applicazioni installate"> | <img src="docs/images/pc-deck-monitor.png" width="180" alt="Uso e temperature di CPU, GPU e RAM"> | <img src="docs/images/pc-deck-media.png" width="180" alt="Volume, luminosità e pulsanti di riproduzione"> |
+
+| PC Deck: avvio di app | PC Deck: limiti di Claude |
+|:---:|:---:|
+| <img src="docs/images/pc-deck-app.png" width="180" alt="Pulsanti che avviano le applicazioni del PC"> | <img src="docs/images/pc-deck-claude.png" width="180" alt="Percentuali usate e orari di reset"> |
 
 | Acquario | Caminetto | Game of Life |
 |:---:|:---:|:---:|
@@ -59,7 +63,7 @@ In orizzontale le schermate si dispongono su più colonne:
 
 | Schermata principale | PC Deck | Acquario | Caminetto |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/images/schermata-principale-orizzontale.png" width="210" alt="Icone su tre colonne"> | <img src="docs/images/pc-deck-controlli-orizzontale.png" width="210" alt="Cursori a sinistra e stato del PC a destra"> | <img src="docs/images/acquario-orizzontale.png" width="210" alt="Barriera corallina a tutta larghezza"> | <img src="docs/images/caminetto-orizzontale.png" width="210" alt="Camino a tutta larghezza"> |
+| <img src="docs/images/schermata-principale-orizzontale.png" width="210" alt="Icone su tre colonne"> | <img src="docs/images/pc-deck-media-orizzontale.png" width="210" alt="Cursori a sinistra e pulsanti di riproduzione a destra"> | <img src="docs/images/acquario-orizzontale.png" width="210" alt="Barriera corallina a tutta larghezza"> | <img src="docs/images/caminetto-orizzontale.png" width="210" alt="Camino a tutta larghezza"> |
 
 ## Giochi
 

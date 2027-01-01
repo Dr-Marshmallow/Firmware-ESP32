@@ -10,7 +10,7 @@ import psutil
 import serial
 from serial.tools import list_ports
 
-from . import gpu, launcher, protocol, temperature
+from . import controls, gpu, launcher, protocol, temperature
 from .claude_usage import UsageMonitor
 from .config import ConfigError, ConfigFile
 from .controls import Brightness, Volume
@@ -166,6 +166,8 @@ class Service:
             _attempt("luminosità", lambda: self._brightness.set(value))
         elif kind == "mute" and isinstance(message.get("v"), bool):
             _attempt("muto", lambda: self._volume.set_mute(message["v"]))
+        elif kind == "media" and message.get("v") in tuple(controls.MEDIA_KEYS):
+            controls.press_media_key(message["v"])
         elif kind == "launch":
             return self._launch(message.get("v"))
         return []

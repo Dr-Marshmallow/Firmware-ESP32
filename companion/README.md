@@ -52,6 +52,7 @@ args = ["--new-window"]
 | Dato | Fonte | Limiti |
 |---|---|---|
 | Volume | Uscita audio predefinita di Windows | |
+| Riproduzione | Tasti multimediali di Windows | Risponde il programma che sta riproducendo |
 | Luminosità | WMI | Solo schermi integrati, non monitor esterni |
 | CPU e RAM | psutil | |
 | GPU | Contatori di Windows, come Gestione attività | Con più GPU mostra la più occupata |

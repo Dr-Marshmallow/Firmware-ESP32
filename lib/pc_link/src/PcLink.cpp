@@ -85,6 +85,13 @@ bool PcLink::setBrightness(int percent) { return sendValue("brightness", percent
 
 bool PcLink::launch(size_t index) { return sendValue("launch", static_cast<int>(index)); }
 
+bool PcLink::pressMedia(MediaKey key) {
+    static constexpr const char* kNames[] = {"previous", "playpause", "next"};
+    char text[40];
+    return send(text, std::snprintf(text, sizeof(text), "{\"t\":\"media\",\"v\":\"%s\"}\n",
+                                    kNames[static_cast<size_t>(key)]));
+}
+
 bool PcLink::setMute(bool mute) {
     char text[40];
     const char* value = mute ? "true" : "false";

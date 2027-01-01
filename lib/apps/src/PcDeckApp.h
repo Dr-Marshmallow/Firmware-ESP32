@@ -8,7 +8,7 @@
 #include "AppContext.h"
 
 /**
- * Controlla il PC: volume, luminosità, stato, avvio di applicazioni e limiti
+ * Controlla il PC: stato, volume, luminosità, riproduzione, avvio di applicazioni e limiti
  * di Claude. I dati arrivano dal programma `companion` attraverso PcLink.
  */
 class PcDeckApp : public App {
@@ -38,7 +38,8 @@ private:
         lv_obj_t* note = nullptr;
     };
 
-    void buildControls(lv_obj_t* page);
+    void buildMonitor(lv_obj_t* page);
+    void buildMedia(lv_obj_t* page);
     void buildClaude(lv_obj_t* page);
     void rebuildApps();
 
@@ -56,6 +57,7 @@ private:
 
     static void onSliderChanged(lv_event_t* event);
     static void onMuteClicked(lv_event_t* event);
+    static void onMediaClicked(lv_event_t* event);
     static void onAppClicked(lv_event_t* event);
 
     PcLink& pc_;

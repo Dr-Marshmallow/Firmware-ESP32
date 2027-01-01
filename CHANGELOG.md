@@ -8,6 +8,7 @@ il [versionamento semantico](https://semver.org/lang/it/).
 ### Aggiunto
 
 - **PC Deck**: uso e temperatura della GPU.
+- **PC Deck**: pulsanti per brano precedente, play/pausa e successivo.
 - **Giochi**: nuova sezione con Tetris, Prato fiorito e Blackjack. Record e gettoni restano
   memorizzati.
 - **PC Deck**: Gestione attività, Terminale, Claude e Pannello di controllo tra le applicazioni
@@ -21,7 +22,8 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ### Modificato
 
-- **PC Deck**: la temperatura della CPU è ora accanto alla sua percentuale.
+- **PC Deck**: CPU, GPU e RAM sono nella scheda Monitor, separate da volume, luminosità e
+  riproduzione, nella scheda Media. La temperatura della CPU è accanto alla sua percentuale.
 - La porta USB ha nuovi identificativi: firmware e programma per Windows vanno aggiornati insieme.
 - Le partizioni della flash sono cambiate: il passaggio da una versione precedente va fatto via
   USB.

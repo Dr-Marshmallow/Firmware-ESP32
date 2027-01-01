@@ -115,9 +115,11 @@ void test_sends_commands_only_when_connected() {
     TEST_ASSERT_TRUE(f.link.setMute(false));
     TEST_ASSERT_TRUE(f.link.setBrightness(80));
     TEST_ASSERT_TRUE(f.link.launch(2));
+    TEST_ASSERT_TRUE(f.link.pressMedia(MediaKey::PlayPause));
     TEST_ASSERT_EQUAL_STRING(
         "{\"t\":\"volume\",\"v\":10}\n{\"t\":\"mute\",\"v\":false}\n"
-        "{\"t\":\"brightness\",\"v\":80}\n{\"t\":\"launch\",\"v\":2}\n",
+        "{\"t\":\"brightness\",\"v\":80}\n{\"t\":\"launch\",\"v\":2}\n"
+        "{\"t\":\"media\",\"v\":\"playpause\"}\n",
         f.channel.sent.c_str());
 }
 

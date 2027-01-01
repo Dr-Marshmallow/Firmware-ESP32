@@ -199,12 +199,21 @@ void test_pc_deck_waits_for_the_pc() {
 void test_pc_deck_shows_state_and_sends_controls() {
     tapLabel("PC Deck");
     pcSends();
-    snapshot("pc-deck-controls");
-    TEST_ASSERT_NOT_NULL(findLabel("Volume: 40%"));
-    TEST_ASSERT_NOT_NULL(findLabel("Luminosità: 70%"));
+    snapshot("pc-deck-monitor");
     TEST_ASSERT_NOT_NULL(findLabel("47 °C   23%"));
     TEST_ASSERT_NOT_NULL(findLabel("46 °C   18%"));
     TEST_ASSERT_NOT_NULL(findLabel("58%"));
+
+    tapLabel("Media");
+    snapshot("pc-deck-media");
+    TEST_ASSERT_NOT_NULL(findLabel("Volume: 40%"));
+    TEST_ASSERT_NOT_NULL(findLabel("Luminosità: 70%"));
+    channel.sent.clear();
+    for (const char* key : {LV_SYMBOL_PREV, LV_SYMBOL_PLAY, LV_SYMBOL_NEXT}) tapLabel(key);
+    TEST_ASSERT_EQUAL_STRING("{\"t\":\"media\",\"v\":\"previous\"}\n"
+                             "{\"t\":\"media\",\"v\":\"playpause\"}\n"
+                             "{\"t\":\"media\",\"v\":\"next\"}\n",
+                             channel.sent.c_str());
 
     channel.sent.clear();
     tapLabel(LV_SYMBOL_VOLUME_MAX);
@@ -272,8 +281,12 @@ void test_main_pages_fit_without_scrolling() {
     tapLabel("PC Deck");
     pcSends("{\"t\":\"claude\",\"error\":\"\",\"session\":{\"pct\":6,\"reset\":\"19:50\"},"
             "\"week\":{\"pct\":63,\"reset\":\"dom 10:00\"}}\n");
-    lv_obj_t* meters = lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(findLabel("RAM"))));
-    TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(lv_obj_get_parent(meters)));
+    lv_obj_t* monitor = lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(findLabel("RAM"))));
+    TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(monitor));
+    tapLabel("Media");
+    lv_obj_t* keys = lv_obj_get_parent(lv_obj_get_parent(findLabel(LV_SYMBOL_NEXT)));
+    lv_obj_t* media = lv_obj_get_parent(lv_obj_get_parent(keys));
+    TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(media));
     tapLabel("Claude");
     lv_obj_t* week = lv_obj_get_parent(findLabel("Reset: dom 10:00"));
     TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(lv_obj_get_parent(week)));

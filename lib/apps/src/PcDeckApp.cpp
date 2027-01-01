@@ -64,7 +64,8 @@ void PcDeckApp::onStart(lv_obj_t* parent) {
     // Lo scorrimento laterale tra le schede si confonderebbe con i cursori.
     lv_obj_set_scrollable(lv_tabview_get_content(tabs_), false);
 
-    buildControls(lv_tabview_add_tab(tabs_, "PC"));
+    buildMonitor(lv_tabview_add_tab(tabs_, "Monitor"));
+    buildMedia(lv_tabview_add_tab(tabs_, "Media"));
     appsPage_ = lv_tabview_add_tab(tabs_, "App");
     buildClaude(lv_tabview_add_tab(tabs_, "Claude"));
 
@@ -85,10 +86,18 @@ void PcDeckApp::onStart(lv_obj_t* parent) {
     onTick(lv_tick_get());
 }
 
-void PcDeckApp::buildControls(lv_obj_t* page) {
+void PcDeckApp::buildMonitor(lv_obj_t* page) {
+    makeColumn(page, ui::isLandscape() ? 14 : 24);
+    lv_obj_set_scrollable(page, false);
+    cpu_ = createMeter(page, "CPU", false);
+    gpu_ = createMeter(page, "GPU", false);
+    ram_ = createMeter(page, "RAM", false);
+}
+
+void PcDeckApp::buildMedia(lv_obj_t* page) {
     lv_obj_set_flex_flow(page, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_style_pad_all(page, ui::kPadding, 0);
-    lv_obj_set_style_pad_row(page, 6, 0);
+    lv_obj_set_style_pad_row(page, 18, 0);
     lv_obj_set_style_pad_column(page, 20, 0);
     lv_obj_set_scrollable(page, false);
 
@@ -105,10 +114,23 @@ void PcDeckApp::buildControls(lv_obj_t* page) {
     // A zero alcuni schermi si spengono del tutto.
     lv_slider_set_range(brightness_.slider, kMinBrightness, 100);
 
-    lv_obj_t* meters = createGroup(page);
-    cpu_ = createMeter(meters, "CPU", false);
-    gpu_ = createMeter(meters, "GPU", false);
-    ram_ = createMeter(meters, "RAM", false);
+    lv_obj_t* keys = createRow(createGroup(page));
+    lv_obj_set_style_pad_column(keys, 6, 0);
+    // Il PC non comunica se qualcosa è in riproduzione: il tasto centrale mostra entrambi.
+    constexpr const char* kSymbols[] = {LV_SYMBOL_PREV, LV_SYMBOL_PLAY LV_SYMBOL_PAUSE,
+                                        LV_SYMBOL_NEXT};
+    for (size_t i = 0; i < 3; ++i) {
+        lv_obj_t* key = lv_button_create(keys);
+        lv_obj_set_flex_grow(key, 1);
+        lv_obj_set_height(key, ui::isLandscape() ? 104 : 60);
+        lv_obj_set_style_pad_hor(key, 0, 0);
+        lv_obj_set_user_data(key, reinterpret_cast<void*>(i));
+        lv_obj_add_event_cb(key, onMediaClicked, LV_EVENT_CLICKED, this);
+        lv_obj_t* icon = lv_label_create(key);
+        lv_label_set_text(icon, kSymbols[i]);
+        lv_obj_set_style_text_font(icon, &ui_font_20, 0);
+        lv_obj_center(icon);
+    }
 }
 
 void PcDeckApp::buildClaude(lv_obj_t* page) {
@@ -177,7 +199,7 @@ PcDeckApp::Meter PcDeckApp::createMeter(lv_obj_t* parent, const char* name, bool
     meter.value = lv_label_create(row);
     lv_label_set_text(meter.value, "n/d");
     meter.bar = lv_bar_create(box);
-    lv_obj_set_size(meter.bar, lv_pct(100), withNote ? 12 : 6);
+    lv_obj_set_size(meter.bar, lv_pct(100), 12);
     if (withNote) {
         meter.note = lv_label_create(box);
         lv_label_set_text(meter.note, "");
@@ -286,6 +308,13 @@ void PcDeckApp::onSliderChanged(lv_event_t* event) {
 void PcDeckApp::onMuteClicked(lv_event_t* event) {
     PcLink& pc = static_cast<PcDeckApp*>(lv_event_get_user_data(event))->pc_;
     pc.setMute(!pc.state().mute);
+}
+
+void PcDeckApp::onMediaClicked(lv_event_t* event) {
+    const auto key = reinterpret_cast<uintptr_t>(
+        lv_obj_get_user_data(lv_event_get_current_target_obj(event)));
+    static_cast<PcDeckApp*>(lv_event_get_user_data(event))
+        ->pc_.pressMedia(static_cast<MediaKey>(key));
 }
 
 void PcDeckApp::onAppClicked(lv_event_t* event) {

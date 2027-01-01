@@ -31,6 +31,9 @@ struct PcState {
     bool mute = false;
 };
 
+/// Tasti multimediali del PC.
+enum class MediaKey : uint8_t { Previous, PlayPause, Next };
+
 struct UsageWindow {
     int percent = kUnknown;
     std::string reset;
@@ -75,6 +78,7 @@ public:
     bool setVolume(int percent);
     bool setMute(bool mute);
     bool setBrightness(int percent);
+    bool pressMedia(MediaKey key);
     bool launch(size_t index);
 
 private:

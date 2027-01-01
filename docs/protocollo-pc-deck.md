@@ -18,6 +18,7 @@ iniziano con `{`, quelle non valide e i tipi che non conosce. Una riga ha al mas
 | `{"t":"volume","v":40}` | Imposta il volume, da 0 a 100. |
 | `{"t":"mute","v":true}` | Attiva o disattiva il muto. |
 | `{"t":"brightness","v":70}` | Imposta la luminosità, da 0 a 100. |
+| `{"t":"media","v":"playpause"}` | Preme un tasto multimediale: `previous`, `playpause` o `next`. |
 | `{"t":"launch","v":2}` | Avvia l'applicazione in posizione 2, contando da 0. |
 
 La scheda non invia mai comandi o percorsi: indica solo una posizione nell'elenco
