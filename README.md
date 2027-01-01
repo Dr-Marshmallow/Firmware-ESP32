@@ -12,6 +12,7 @@ richiede solo una classe e una riga nel registro.
 |---|---|
 | **PC Deck** | Volume e luminosità del PC, uso di CPU, GPU e RAM, temperature, avvio di applicazioni, limiti di Claude |
 | **Screen saver** | Acquario tropicale, caminetto e Game of Life a tutto schermo |
+| **Giochi** | Tetris, Prato fiorito e Blackjack |
 | **Impostazioni** | Luminosità del display della scheda |
 | **Sistema** | Versione del firmware, memoria, batteria |
 | **Test schermo** | Verifica di colori e tocco |
@@ -46,6 +47,10 @@ Le immagini sono disegnate dal codice del firmware durante i test sul PC, con da
 |:---:|:---:|:---:|
 | <img src="docs/images/acquario.png" width="180" alt="Pesci tropicali in una barriera corallina"> | <img src="docs/images/caminetto.png" width="180" alt="Fuoco acceso in un camino di mattoni"> | <img src="docs/images/game-of-life.png" width="180" alt="Cellule del Game of Life"> |
 
+| Tetris | Prato fiorito | Blackjack |
+|:---:|:---:|:---:|
+| <img src="docs/images/tetris.png" width="180" alt="Campo di gioco, punteggio e pulsanti"> | <img src="docs/images/prato-fiorito.png" width="180" alt="Prato con numeri e una bandierina"> | <img src="docs/images/blackjack.png" width="180" alt="Carte del banco e del giocatore"> |
+
 | Impostazioni | Sistema | Test schermo |
 |:---:|:---:|:---:|
 | <img src="docs/images/impostazioni.png" width="180" alt="Cursore della luminosità"> | <img src="docs/images/sistema.png" width="180" alt="Versione, memoria e batteria"> | <img src="docs/images/test-schermo.png" width="180" alt="Colori e angoli da toccare"> |
@@ -55,6 +60,16 @@ In orizzontale le schermate si dispongono su più colonne:
 | Schermata principale | PC Deck | Acquario | Caminetto |
 |:---:|:---:|:---:|:---:|
 | <img src="docs/images/schermata-principale-orizzontale.png" width="210" alt="Icone su tre colonne"> | <img src="docs/images/pc-deck-controlli-orizzontale.png" width="210" alt="Cursori a sinistra e stato del PC a destra"> | <img src="docs/images/acquario-orizzontale.png" width="210" alt="Barriera corallina a tutta larghezza"> | <img src="docs/images/caminetto-orizzontale.png" width="210" alt="Camino a tutta larghezza"> |
+
+## Giochi
+
+Il tasto Indietro torna all'elenco dei giochi. Ruotando lo schermo la partita continua.
+
+| Gioco | Comandi |
+|---|---|
+| **Tetris** | Pulsanti per spostare, abbassare, ruotare e far cadere il pezzo. Spostamento e discesa si ripetono tenendo premuto. Tetris va in pausa quando ruoti lo schermo. |
+| **Prato fiorito** | Un tocco scopre una casella, un tocco lungo mette una bandierina. Con **Bandierina** attivo basta un tocco breve. Toccando un numero con tutte le sue bandierine si scoprono le caselle vicine. |
+| **Blackjack** | Scegli la puntata e premi **Gioca**. I gettoni sono finti, si parte da 100. Il banco si ferma a 17 e il blackjack paga 3 a 2; non si dividono le coppie. |
 
 ## Installare una versione pronta
 
@@ -112,6 +127,7 @@ sono descritti nel [protocollo](docs/protocollo-pc-deck.md).
 src/               avvio e driver della scheda (display, touch, USB, unità di installazione)
 lib/app_core/      ciclo di vita delle applicazioni
 lib/apps/          applicazioni e loro registro
+lib/games/         regole dei giochi, senza grafica
 lib/ui/            schermata principale, cornice comune e font
 lib/screensavers/  screen saver e loro grafica
 lib/hal/           interfaccia verso l'hardware e impostazioni
@@ -125,6 +141,7 @@ docs/              documentazione
 Guide:
 
 - [Aggiungere un'applicazione](docs/nuova-app.md)
+- [Aggiungere un gioco](docs/nuovo-gioco.md)
 - [Aggiungere uno screen saver](docs/nuovo-screen-saver.md)
 - [Hardware e piedinatura](docs/hardware.md)
 - [Protocollo tra scheda e PC](docs/protocollo-pc-deck.md)

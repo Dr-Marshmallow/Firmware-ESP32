@@ -8,6 +8,10 @@ il [versionamento semantico](https://semver.org/lang/it/).
 ### Aggiunto
 
 - **PC Deck**: uso e temperatura della GPU.
+- **Giochi**: nuova sezione con Tetris, Prato fiorito e Blackjack. Record e gettoni restano
+  memorizzati.
+- **PC Deck**: Gestione attività, Terminale, Claude e Pannello di controllo tra le applicazioni
+  iniziali. Chi non ha modificato `config.toml` le riceve aggiornando il programma.
 - **Orientamento orizzontale**: un pulsante in ogni schermata ruota l'interfaccia di un quarto di
   giro. Acquario e caminetto hanno sfondi più larghi.
 - **Installazione dalla scheda**: collegata a un PC nuovo, mostra un'unità con l'installer del
