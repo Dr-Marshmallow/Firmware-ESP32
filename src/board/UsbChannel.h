@@ -1,11 +1,17 @@
 #pragma once
 
+#include <USB.h>
+#include <USBCDC.h>
+
 #include "PcLink.h"
 
-/// Porta seriale sulla USB dell'ESP32-S3, usata anche per i log.
+/// Porta seriale USB, condivisa dai messaggi per il PC e da quelli di diagnosi.
+extern USBCDC usbSerial;
+
+/// Canale verso il PC sulla porta seriale USB.
 class UsbChannel : public ByteChannel {
 public:
-    /// Apre la porta. Va chiamato prima di ogni uso di Serial.
+    /// Prepara la porta. Va chiamato prima di USB.begin().
     void begin();
 
     int read() override;

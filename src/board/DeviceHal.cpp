@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include "Pins.h"
+#include "UsbChannel.h"
 
 bool DeviceHal::begin() { return preferences_.begin("firmware", false); }
 
@@ -31,6 +32,6 @@ int32_t DeviceHal::loadInt(const char* key, int32_t fallback) {
 
 void DeviceHal::saveInt(const char* key, int32_t value) {
     if (preferences_.putInt(key, value) == 0) {
-        Serial.printf("[hal] salvataggio di '%s' non riuscito\n", key);
+        usbSerial.printf("[hal] salvataggio di '%s' non riuscito\n", key);
     }
 }

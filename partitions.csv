@@ -1,8 +1,9 @@
-# Flash da 16 MB: due slot firmware da 6,25 MB (per aggiornamenti OTA) e 3,4 MB di file system.
-# Name,   Type, SubType,  Offset,   Size
-nvs,      data, nvs,      0x9000,   0x5000
-otadata,  data, ota,      0xe000,   0x2000
-app0,     app,  ota_0,    0x10000,  0x640000
-app1,     app,  ota_1,    0x650000, 0x640000
-spiffs,   data, spiffs,   0xc90000, 0x360000
-coredump, data, coredump, 0xff0000, 0x10000
+# Flash da 16 MB: due slot firmware da 3 MB (per aggiornamenti OTA) e 9,75 MB per l'unità
+# di installazione di PC Deck, scritta da `pio run -t upload_installer`.
+# Name,    Type, SubType,  Offset,   Size
+nvs,       data, nvs,      0x9000,   0x5000
+otadata,   data, ota,      0xe000,   0x2000
+app0,      app,  ota_0,    0x10000,  0x300000
+app1,      app,  ota_1,    0x310000, 0x300000
+installer, data, 0x40,     0x610000, 0x9C0000
+coredump,  data, coredump, 0xff0000, 0x10000

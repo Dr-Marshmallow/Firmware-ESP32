@@ -9,6 +9,7 @@
 #include "Shell.h"
 #include "board/DeviceHal.h"
 #include "board/Display.h"
+#include "board/InstallerDrive.h"
 #include "board/LvglPort.h"
 #include "board/UsbChannel.h"
 
@@ -20,6 +21,7 @@ Display display;
 DeviceHal hal(display);
 Settings settings(hal);
 UsbChannel usb;
+InstallerDrive installerDrive;
 PcLink pc(usb);
 AppContext context{hal, settings, pc};
 Shell shell;
@@ -27,7 +29,7 @@ AppManager apps(kApps, kAppCount, context, shell);
 
 [[noreturn]] void halt(const char* reason) {
     for (;;) {
-        Serial.printf("[main] avvio interrotto: %s\n", reason);
+        usbSerial.printf("[main] avvio interrotto: %s\n", reason);
         delay(2000);
     }
 }
@@ -35,10 +37,15 @@ AppManager apps(kApps, kAppCount, context, shell);
 
 void setup() {
     usb.begin();
-    Serial.printf("[main] firmware %s\n", FW_VERSION);
+    installerDrive.begin();
+    // Identificativi Espressif per una porta seriale con unità USB.
+    USB.PID(0x4003);
+    USB.productName("PC Deck");
+    USB.begin();
+    usbSerial.printf("[main] firmware %s\n", FW_VERSION);
 
-    if (!display.begin()) Serial.println("[main] il controller touch non risponde");
-    if (!hal.begin()) Serial.println("[main] memoria permanente non disponibile");
+    if (!display.begin()) usbSerial.println("[main] il controller touch non risponde");
+    if (!hal.begin()) usbSerial.println("[main] memoria permanente non disponibile");
     if (!lvglPortBegin(display)) halt("memoria insufficiente per il display");
 
     settings.begin();
@@ -49,6 +56,7 @@ void setup() {
 void loop() {
     const uint32_t now = millis();
     pc.update(now);
+    installerDrive.update(now, pc.connected());
     apps.update(now);
     const uint32_t nextMs = lv_timer_handler();
     delay(constrain(nextMs, 1U, 5U));
