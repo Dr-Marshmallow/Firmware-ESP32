@@ -285,7 +285,7 @@ void test_main_pages_fit_without_scrolling() {
     TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(monitor));
     tapLabel("Media");
     lv_obj_t* keys = lv_obj_get_parent(lv_obj_get_parent(findLabel(LV_SYMBOL_NEXT)));
-    lv_obj_t* media = lv_obj_get_parent(lv_obj_get_parent(keys));
+    lv_obj_t* media = lv_obj_get_parent(keys);
     TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(media));
     tapLabel("Claude");
     lv_obj_t* week = lv_obj_get_parent(findLabel("Reset: dom 10:00"));

@@ -63,7 +63,7 @@ In orizzontale le schermate si dispongono su più colonne:
 
 | Schermata principale | PC Deck | Acquario | Caminetto |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/images/schermata-principale-orizzontale.png" width="210" alt="Icone su tre colonne"> | <img src="docs/images/pc-deck-media-orizzontale.png" width="210" alt="Cursori a sinistra e pulsanti di riproduzione a destra"> | <img src="docs/images/acquario-orizzontale.png" width="210" alt="Barriera corallina a tutta larghezza"> | <img src="docs/images/caminetto-orizzontale.png" width="210" alt="Camino a tutta larghezza"> |
+| <img src="docs/images/schermata-principale-orizzontale.png" width="210" alt="Icone su tre colonne"> | <img src="docs/images/pc-deck-media-orizzontale.png" width="210" alt="Una riga per volume, una per luminosità e una per la riproduzione"> | <img src="docs/images/acquario-orizzontale.png" width="210" alt="Barriera corallina a tutta larghezza"> | <img src="docs/images/caminetto-orizzontale.png" width="210" alt="Camino a tutta larghezza"> |
 
 ## Giochi
 
