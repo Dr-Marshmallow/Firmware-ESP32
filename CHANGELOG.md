@@ -5,6 +5,8 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+## [0.5.0] - 2027-01-01
+
 Il trackpad richiede anche il nuovo programma per Windows: aprendo l'installer si aggiorna quello
 presente.
 
