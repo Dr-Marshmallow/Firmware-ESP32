@@ -12,6 +12,10 @@ import sys
 import time
 import winreg
 from pathlib import Path
+from xml.sax.saxutils import escape
+
+import comtypes
+import comtypes.client
 
 from .paths import APP_NAME, LOCAL_APP_DATA
 from .tray import close_running
@@ -41,9 +45,65 @@ def is_installed_copy() -> bool:
 
 
 # Avvio automatico
+#
+# Windows apre i programmi della chiave Run uno alla volta, aspettando ogni volta il precedente:
+# PC Deck può arrivare minuti dopo l'accesso. Un'attività pianificata non passa da quella coda.
+
+_TASK_XML = """<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <Triggers><LogonTrigger><UserId>{user}</UserId></LogonTrigger></Triggers>
+  <Principals><Principal>
+    <UserId>{user}</UserId>
+    <LogonType>InteractiveToken</LogonType>
+    <RunLevel>LeastPrivilege</RunLevel>
+  </Principal></Principals>
+  <Settings>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>5</Priority>
+  </Settings>
+  <Actions><Exec><Command>{command}</Command></Exec></Actions>
+</Task>"""
+_TASK_CREATE_OR_UPDATE, _TASK_LOGON_INTERACTIVE_TOKEN = 6, 3
 
 
-def autostart_enabled() -> bool:
+def _task_scheduler():
+    """Servizio delle attività pianificate e sua cartella principale."""
+    service = comtypes.client.CreateObject("Schedule.Service", dynamic=True)
+    service.Connect()
+    return service, service.GetFolder("\\")
+
+
+def _task_enabled() -> bool:
+    try:
+        return bool(_task_scheduler()[1].GetTask(APP_NAME).Enabled)
+    except (comtypes.COMError, OSError):
+        return False  # Non esiste.
+
+
+def _create_task() -> bool:
+    try:
+        service, folder = _task_scheduler()
+        xml = _TASK_XML.format(
+            user=escape(f"{service.ConnectedDomain}\\{service.ConnectedUser}"),
+            command=escape(str(EXECUTABLE)),
+        )
+        folder.RegisterTask(
+            APP_NAME, xml, _TASK_CREATE_OR_UPDATE, None, None, _TASK_LOGON_INTERACTIVE_TOKEN
+        )
+        return True
+    except (comtypes.COMError, OSError):
+        return False  # Vietato dall'amministratore del PC.
+
+
+def _delete_task() -> None:
+    try:
+        _task_scheduler()[1].DeleteTask(APP_NAME, 0)
+    except (comtypes.COMError, OSError):
+        pass  # Non esiste.
+
+
+def _run_key_enabled() -> bool:
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY) as key:
             winreg.QueryValueEx(key, APP_NAME)
@@ -52,11 +112,19 @@ def autostart_enabled() -> bool:
         return False
 
 
+def autostart_enabled() -> bool:
+    return _task_enabled() or _run_key_enabled()
+
+
 def set_autostart(enabled: bool) -> None:
+    """Usa un'attività pianificata, o la chiave Run se il PC non permette di crearla."""
+    task = enabled and _create_task()
+    if not enabled:
+        _delete_task()
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, _RUN_KEY) as key:
-        if enabled:
+        if enabled and not task:
             winreg.SetValueEx(key, APP_NAME, 0, winreg.REG_SZ, f'"{EXECUTABLE}"')
-        elif autostart_enabled():
+        elif _run_key_enabled():  # Anche quella lasciata dalle versioni fino alla 0.5.0.
             winreg.DeleteValue(key, APP_NAME)
 
 
@@ -143,8 +211,6 @@ def _replace(source: Path, target: Path) -> None:
 
 
 def _create_shortcut() -> None:
-    import comtypes.client
-
     shell = comtypes.client.CreateObject("WScript.Shell", dynamic=True)
     shortcut = shell.CreateShortcut(str(SHORTCUT))
     shortcut.TargetPath = str(EXECUTABLE)

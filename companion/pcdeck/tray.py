@@ -188,7 +188,10 @@ class Tray:
             info_title=APP_NAME if info else "",
             info_flags=_NIIF_INFO,
         )
-        self._shell32.Shell_NotifyIconW(operation, ctypes.byref(data))
+        shown = self._shell32.Shell_NotifyIconW(operation, ctypes.byref(data))
+        if not shown and operation == _NIM_MODIFY:
+            # All'accesso la barra può non essere ancora pronta, e l'icona va aggiunta ora.
+            self._shell32.Shell_NotifyIconW(_NIM_ADD, ctypes.byref(data))
 
     def _on_message(self, window, message, wparam, lparam):
         if message == _WM_TRAY:

@@ -5,6 +5,13 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+Per avere la correzione basta aggiornare il programma per Windows: la scheda non cambia.
+
+### Corretto
+
+- **PC Deck per Windows**: con **Avvia con Windows** il programma partiva anche uno o due minuti dopo
+  l'accesso, in coda agli altri. Ora usa un'attività pianificata e non li aspetta.
+
 ## [0.5.0] - 2027-01-01
 
 Il trackpad richiede anche il nuovo programma per Windows: aprendo l'installer si aggiorna quello

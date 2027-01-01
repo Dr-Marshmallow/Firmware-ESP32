@@ -28,7 +28,7 @@ apre il menu:
 |---|---|
 | **Disattiva** / **Riattiva** | Sospende il collegamento e libera la porta USB, senza chiudere il programma |
 | **Scegli le applicazioni...** | Apre `config.toml` |
-| **Avvia con Windows** | Attiva o disattiva l'avvio automatico |
+| **Avvia con Windows** | Attiva o disattiva l'avvio automatico all'accesso. È un'attività pianificata di Windows, di nome `PC Deck`: non compare tra le app di avvio di Gestione attività |
 | **Chiudi** | Chiude il programma; si riapre dal menu Start |
 
 ## Applicazioni da avviare

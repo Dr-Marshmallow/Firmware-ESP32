@@ -4,6 +4,7 @@ import time
 import unittest
 from datetime import datetime
 from pathlib import Path
+from xml.etree import ElementTree
 from unittest import mock
 
 import serial
@@ -442,6 +443,50 @@ class InstallerTest(unittest.TestCase):
                 executable.exists.return_value = installed
                 installer.ask_and_install()
                 self.assertEqual(install.call_args.kwargs["autostart"], expected)
+
+    def set_autostart(self, enabled, task_created=True, run_key=False):
+        """Operazioni fatte sull'attività pianificata e sulla chiave Run."""
+        calls = mock.Mock()
+        calls.create.return_value = task_created
+        with (
+            mock.patch("pcdeck.installer._create_task", calls.create),
+            mock.patch("pcdeck.installer._delete_task", calls.delete),
+            mock.patch("pcdeck.installer._run_key_enabled", return_value=run_key),
+            mock.patch("pcdeck.installer.winreg") as winreg,
+        ):
+            winreg.CreateKey.return_value = mock.MagicMock()
+            installer.set_autostart(enabled)
+        return calls, winreg
+
+    def test_autostart_uses_a_scheduled_task(self):
+        calls, winreg = self.set_autostart(True, run_key=True)
+        calls.create.assert_called_once_with()
+        winreg.SetValueEx.assert_not_called()
+        winreg.DeleteValue.assert_called_once()  # Quella delle versioni precedenti.
+
+        calls, winreg = self.set_autostart(False, run_key=True)
+        calls.create.assert_not_called()
+        calls.delete.assert_called_once_with()
+        winreg.DeleteValue.assert_called_once()
+
+    def test_autostart_falls_back_to_the_run_key(self):
+        _calls, winreg = self.set_autostart(True, task_created=False, run_key=True)
+        winreg.SetValueEx.assert_called_once()
+        winreg.DeleteValue.assert_not_called()
+
+    def test_scheduled_task_is_valid_for_windows(self):
+        folder = mock.Mock()
+        service = mock.Mock(ConnectedDomain="PC", ConnectedUser="Anna & Co")
+        with (
+            mock.patch("pcdeck.installer._task_scheduler", return_value=(service, folder)),
+            mock.patch("pcdeck.installer.EXECUTABLE", "C:\\a & b\\PC Deck.exe"),
+        ):
+            self.assertTrue(installer._create_task())
+        root = ElementTree.fromstring(folder.RegisterTask.call_args.args[1])
+        text = {element.tag.split("}")[1]: element.text for element in root.iter()}
+        self.assertEqual(text["UserId"], "PC\\Anna & Co")
+        self.assertEqual(text["Command"], "C:\\a & b\\PC Deck.exe")
+        self.assertEqual(text["ExecutionTimeLimit"], "PT0S")
 
 
 if __name__ == "__main__":
