@@ -5,12 +5,18 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+## [0.5.1] - 2027-01-01
+
 Per avere la correzione basta aggiornare il programma per Windows: la scheda non cambia.
 
 ### Corretto
 
 - **PC Deck per Windows**: con **Avvia con Windows** il programma partiva anche uno o due minuti dopo
   l'accesso, in coda agli altri. Ora usa un'attività pianificata e non li aspetta.
+
+### Modificato
+
+- **PC Deck per Windows**: l'installer è più piccolo di circa un quarto.
 
 ## [0.5.0] - 2027-01-01
 
