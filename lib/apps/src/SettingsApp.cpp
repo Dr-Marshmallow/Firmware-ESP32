@@ -5,6 +5,7 @@
 
 #include "DisplayTestApp.h"
 #include "Draw.h"
+#include "RestApp.h"
 #include "Skin.h"
 #include "StyleApp.h"
 #include "SystemInfoApp.h"
@@ -85,18 +86,20 @@ void SettingsApp::showSettings() {
 
     lv_obj_t* tools = skin.createSection(left, "Strumenti", false, &toolsTitle_);
     lv_obj_set_flex_grow(lv_obj_get_parent(tools), 1);
-    ui::setGrid(tools, 2, 2, LV_MIN(gap, 6));
-    const auto addTool = [&](const char* name, size_t index, lv_event_cb_t onClicked,
+    ui::setGrid(tools, 2, 3, LV_MIN(gap, 6));
+    size_t count = 0;
+    const auto addTool = [&](const char* name, lv_event_cb_t onClicked,
                              AppFactory page) {
         lv_obj_t* button = skin.createTool(tools, name);
-        ui::placeInGrid(button, index, 2);
+        ui::placeInGrid(button, count++, 2);
         lv_obj_set_user_data(button, reinterpret_cast<void*>(page));
         lv_obj_add_event_cb(button, onClicked, LV_EVENT_CLICKED, this);
     };
-    addTool("Stile", 0, onPageClicked, makeApp<StyleApp>);
-    addTool("Calibra il tocco", 1, onCalibrateClicked, nullptr);
-    addTool("Test schermo", 2, onPageClicked, makeApp<DisplayTestApp>);
-    addTool("Sistema", 3, onPageClicked, makeApp<SystemInfoApp>);
+    addTool("Stile", onPageClicked, makeApp<StyleApp>);
+    addTool("Riposo", onPageClicked, makeApp<RestApp>);
+    addTool("Calibra il tocco", onCalibrateClicked, nullptr);
+    addTool("Test schermo", onPageClicked, makeApp<DisplayTestApp>);
+    addTool("Sistema", onPageClicked, makeApp<SystemInfoApp>);
 }
 
 void SettingsApp::clearPage() {

@@ -181,6 +181,11 @@ public:
         lv_obj_set_style_pad_hor(meter.value, 4, 0);
     }
 
+    void showTrack(const TrackView& track, lv_obj_t* keys, bool shown) override {
+        FlatSkin::showTrack(track, keys, shown);
+        if (track.row) lv_obj_set_height(keys, shown ? 46 : 62);
+    }
+
     lv_obj_t* createMediaKeys(lv_obj_t* page) override {
         return createFlow(page, LV_FLEX_FLOW_ROW, lv_pct(100), isLandscape() ? 46 : 62,
                           metrics.gap);
@@ -234,6 +239,20 @@ public:
         lv_obj_set_style_margin_ver(result.slider, margin, 0);
         lv_obj_set_style_pad_hor(result.slider, sliderInset() + 6, 0);
         return result;
+    }
+
+    /// Chi aspetta l'utente è in negativo.
+    lv_obj_t* createBanner(lv_obj_t* parent, const char* symbol, const char* title,
+                           const char* text, bool urgent) override {
+        lv_obj_t* banner = FlatSkin::createBanner(parent, symbol, title, text, urgent);
+        lv_obj_set_style_bg_color(banner, urgent ? kDark : kMid, 0);
+        lv_obj_set_style_border_color(banner, urgent ? kLight : kDark, 0);
+        lv_obj_t* column = lv_obj_get_child(banner, 1);
+        for (lv_obj_t* label : {lv_obj_get_child(banner, 0), lv_obj_get_child(column, 0),
+                                lv_obj_get_child(column, 1)}) {
+            lv_obj_set_style_text_color(label, urgent ? kLight : kDark, 0);
+        }
+        return banner;
     }
 
     lv_obj_t* createFacts(lv_obj_t* parent) override {

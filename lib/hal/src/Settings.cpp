@@ -5,6 +5,7 @@ constexpr char kBrightnessKey[] = "brightness";
 constexpr char kRotationKey[] = "rotation";
 constexpr char kStyleKey[] = "style";
 constexpr char kLedKey[] = "led";
+constexpr char kRestKey[] = "rest";
 
 /// Ultima calibrazione fatta, usata nelle rotazioni che non ne hanno una propria.
 constexpr char kTouchKey[] = "touch";
@@ -16,6 +17,15 @@ const char* touchKey(uint8_t rotation) {
 }
 }  // namespace
 
+int32_t Rest::pack() const {
+    return waitMinutes | saver << 8 | offMinutes << 16 | (overMonitor ? 1 << 24 : 0);
+}
+
+Rest Rest::unpack(int32_t packed) {
+    return {static_cast<uint8_t>(packed), static_cast<uint8_t>(packed >> 8),
+            static_cast<uint8_t>(packed >> 16), (packed >> 24 & 1) != 0};
+}
+
 void Settings::begin() {
     previewBrightness(hal_.loadInt(kBrightnessKey, kDefaultBrightness));
     savedBrightness_ = brightness_;
@@ -26,6 +36,13 @@ void Settings::begin() {
     // Anche se è spento: dopo un riavvio il LED mostra ancora l'ultimo colore ricevuto.
     previewLed(LedLight::unpack(hal_.loadInt(kLedKey, LedLight{}.pack())));
     savedLed_ = led_;
+    rest_ = Rest::unpack(hal_.loadInt(kRestKey, 0));
+}
+
+void Settings::saveRest(const Rest& rest) {
+    if (rest.pack() == rest_.pack()) return;
+    rest_ = rest;
+    hal_.saveInt(kRestKey, rest_.pack());
 }
 
 void Settings::setRotation(uint8_t quarterTurns) {

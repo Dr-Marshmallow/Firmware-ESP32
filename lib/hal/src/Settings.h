@@ -4,6 +4,18 @@
 
 #include "Hal.h"
 
+/// Che cosa fa lo schermo quando nessuno lo tocca. Con 0 minuti non succede nulla.
+struct Rest {
+    uint8_t waitMinutes = 0;  ///< Attesa prima dello screen saver.
+    uint8_t saver = 0;        ///< Posizione nell'elenco degli screen saver.
+    uint8_t offMinutes = 0;   ///< Durata dello screen saver prima di spegnere lo schermo.
+    bool overMonitor = false;  ///< Anche mentre è aperta la scheda Monitor di PC Deck.
+
+    /// Forma compatta, per la memoria permanente.
+    int32_t pack() const;
+    static Rest unpack(int32_t packed);
+};
+
 /// Impostazioni dell'utente, conservate anche a scheda spenta.
 class Settings {
 public:
@@ -24,6 +36,12 @@ public:
 
     /// Salva la luminosità attuale, se è cambiata: la flash ha scritture limitate.
     void saveBrightness();
+
+    /// Spegne lo schermo, o lo riaccende con la luminosità scelta.
+    void setScreenOn(bool on) { hal_.setBrightness(on ? brightness_ : 0); }
+
+    const Rest& rest() const { return rest_; }
+    void saveRest(const Rest& rest);
 
     /// Quarti di giro dello schermo, da 0 a 3.
     uint8_t rotation() const { return rotation_; }
@@ -52,6 +70,9 @@ public:
     /// Applica subito la luce del LED, senza salvarla.
     void previewLed(const LedLight& light);
 
+    /// Rimette la luce scelta, dopo che qualcuno ha usato il LED per altro.
+    void restoreLed() { hal_.setLed(led_.output()); }
+
     /// Salva la luce attuale del LED, se è cambiata.
     void saveLed();
 
@@ -61,6 +82,7 @@ private:
     uint8_t savedBrightness_ = kDefaultBrightness;
     uint8_t rotation_ = 0;
     uint8_t style_ = 0;
+    Rest rest_;
     LedLight led_;
     LedLight savedLed_;
 };

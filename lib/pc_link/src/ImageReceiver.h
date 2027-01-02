@@ -7,7 +7,8 @@
 
 /// Immagine JPG arrivata dal PC.
 struct PcImage {
-    std::string name;  ///< Data e ora dello scatto; vuoto per l'anteprima.
+    std::string name;    ///< Data e ora dello scatto; vuoto per l'anteprima e la copertina.
+    bool cover = false;  ///< Copertina del brano in riproduzione.
     std::unique_ptr<uint8_t[]> data;
     size_t size = 0;
 };
@@ -18,7 +19,7 @@ public:
     static constexpr size_t kMaxBytes = 3 * 1024 * 1024;
 
     /// Comincia una nuova immagine; quella in corso, se diversa, si perde.
-    void begin(int id, size_t size, const char* name);
+    void begin(int id, size_t size, const char* name, bool cover = false);
 
     /// Aggiunge un pezzo in base64. Quelli ripetuti o fuori posto si ignorano.
     void add(int id, size_t offset, const char* base64);

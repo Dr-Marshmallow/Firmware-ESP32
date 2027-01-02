@@ -13,7 +13,7 @@ int sextet(char c) {
 }
 }  // namespace
 
-void ImageReceiver::begin(int id, size_t size, const char* name) {
+void ImageReceiver::begin(int id, size_t size, const char* name, bool cover) {
     if (image_ && id == id_) return;  // Ripetuta: si continua da dove si era.
     image_.reset();
     if (size == 0 || size > kMaxBytes) return;
@@ -21,6 +21,7 @@ void ImageReceiver::begin(int id, size_t size, const char* name) {
     image->data.reset(new (std::nothrow) uint8_t[size]);
     if (!image->data) return;
     image->name = name;
+    image->cover = cover;
     image->size = size;
     image_ = std::move(image);
     id_ = id;

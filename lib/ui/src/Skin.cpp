@@ -100,6 +100,12 @@ void setGrid(lv_obj_t* obj, int columns, int rows, int32_t gap) {
     lv_obj_set_style_pad_gap(obj, gap, 0);
 }
 
+int32_t textWidth(const char* text, const lv_font_t* font) {
+    lv_point_t size;
+    lv_text_get_size(&size, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return size.x;
+}
+
 void placeInGrid(lv_obj_t* obj, size_t index, int columns) {
     const auto at = static_cast<int32_t>(index);
     lv_obj_set_grid_cell(obj, LV_GRID_ALIGN_STRETCH, at % columns, 1, LV_GRID_ALIGN_STRETCH,
@@ -271,7 +277,7 @@ void Skin::createOrientations(lv_obj_t* parent, const char* const (&names)[4],
 
 lv_obj_t* Skin::createChoice(lv_obj_t* parent, const char* text, size_t, bool) {
     lv_obj_t* choice = lv_button_create(parent);
-    lv_obj_set_size(choice, lv_pct(100), isLandscape() ? 38 : 56);
+    lv_obj_set_size(choice, lv_pct(100), isLandscape() ? 38 : 50);
     makeSecondary(choice);
     lv_obj_t* label = lv_label_create(choice);
     lv_label_set_text(label, text);
@@ -423,6 +429,35 @@ lv_obj_t* Skin::fillMedia(lv_obj_t* page) {
     return page;
 }
 
+TrackView Skin::createTrack(lv_obj_t* page) {
+    TrackView view;
+    if (isLandscape()) return view;
+    view.row = createFlow(page, LV_FLEX_FLOW_ROW, lv_pct(100), TrackView::kCover, 8);
+    lv_obj_set_flex_align(view.row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_move_to_index(view.row, 0);
+    view.cover = lv_image_create(view.row);
+    lv_obj_set_size(view.cover, TrackView::kCover, TrackView::kCover);
+    lv_obj_t* column = createFlow(view.row, LV_FLEX_FLOW_COLUMN, 0, LV_SIZE_CONTENT, 0);
+    lv_obj_set_flex_grow(column, 1);
+    view.title = createLabel(column, "", fonts.text, colors.text);
+    view.artist = createLabel(column, "", fonts.small, colors.muted);
+    for (lv_obj_t* label : {view.title, view.artist}) {
+        const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+        lv_obj_set_size(label, lv_pct(100), lv_font_get_line_height(font));
+        lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_DOTS);
+    }
+    lv_obj_set_hidden(view.row, true);
+    return view;
+}
+
+void Skin::showTrack(const TrackView& track, lv_obj_t* keys, bool shown) {
+    if (!track.row) return;
+    lv_obj_set_hidden(track.row, !shown);
+    lv_obj_set_style_pad_row(lv_obj_get_parent(track.row), shown ? 6 : 10, 0);
+    lv_obj_set_height(keys, shown ? 52 : 60);
+}
+
 lv_obj_t* Skin::createMediaKeys(lv_obj_t* page) {
     return createFlow(page, LV_FLEX_FLOW_ROW, lv_pct(100), isLandscape() ? 46 : 60, 6);
 }
@@ -528,6 +563,62 @@ void Skin::styleAlert(lv_obj_t* label) {
     lv_obj_set_style_bg_color(label, lv_palette_darken(LV_PALETTE_RED, 3), 0);
     lv_obj_set_style_bg_opa(label, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(label, 6, 0);
+}
+
+lv_obj_t* Skin::createHeaderNote(lv_obj_t* screen, const lv_font_t* font, int32_t width) {
+    lv_obj_t* header = lv_obj_get_child(screen, 0);
+    lv_obj_t* title = lv_obj_get_child(header, -1);
+    const int32_t margin = LV_MAX(metrics.padding, 10);
+    lv_obj_update_layout(header);
+    lv_area_t used, all;
+    lv_obj_get_coords(title, &used);
+    lv_obj_get_coords(header, &all);
+    // Il titolo può occupare tutta la riga: conta solo il testo.
+    const int32_t text = textWidth(lv_label_get_text(title),
+                                   lv_obj_get_style_text_font(title, LV_PART_MAIN));
+    width = LV_MIN(width, all.x2 - margin - (used.x1 + text + 10));
+    lv_obj_t* note =
+        createLabel(header, "", font, lv_obj_get_style_text_color(title, LV_PART_MAIN));
+    lv_obj_set_size(note, width, lv_font_get_line_height(font));
+    lv_label_set_long_mode(note, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_style_text_align(note, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_align(note, LV_ALIGN_RIGHT_MID, -margin, 0);
+    return note;
+}
+
+void Skin::addCornerSymbol(lv_obj_t* button, const char* symbol) const {
+    lv_obj_t* label = lv_label_create(button);
+    lv_label_set_text(label, symbol);
+    lv_obj_set_style_text_font(label, &ui_font_14, 0);
+    lv_obj_set_style_text_opa(label, LV_OPA_70, 0);
+    lv_obj_set_ignore_layout(label, true);
+    lv_obj_align(label, LV_ALIGN_BOTTOM_RIGHT, lv_obj_get_style_pad_right(button, LV_PART_MAIN) - 3,
+                 2 + lv_obj_get_style_pad_bottom(button, LV_PART_MAIN));
+}
+
+lv_obj_t* Skin::createBanner(lv_obj_t* parent, const char* symbol, const char* title,
+                             const char* text, bool urgent) {
+    const lv_color_t ink = lv_color_hex(0x10151A);
+    lv_obj_t* banner = createFlow(parent, LV_FLEX_FLOW_ROW, lv_pct(100), 56, 10);
+    lv_obj_set_flex_align(banner, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_hor(banner, 10, 0);
+    lv_obj_set_style_bg_color(banner, lv_color_hex(urgent ? 0xFF9F2E : 0x5FD08A), 0);
+    lv_obj_set_style_bg_opa(banner, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_side(banner, LV_BORDER_SIDE_BOTTOM, 0);
+    lv_obj_set_style_border_width(banner, 2, 0);
+    lv_obj_set_style_border_color(banner, ink, 0);
+    createLabel(banner, symbol, fonts.icon, ink);
+    lv_obj_t* column = createFlow(banner, LV_FLEX_FLOW_COLUMN, 0, LV_SIZE_CONTENT, 0);
+    lv_obj_set_flex_grow(column, 1);
+    lv_obj_set_clickable(column, false);
+    lv_obj_t* lines[] = {createLabel(column, title, fonts.text, ink),
+                         createLabel(column, text, fonts.small, ink)};
+    for (lv_obj_t* line : lines) {
+        lv_obj_set_size(line, lv_pct(100),
+                        lv_font_get_line_height(lv_obj_get_style_text_font(line, LV_PART_MAIN)));
+        lv_label_set_long_mode(line, LV_LABEL_LONG_MODE_DOTS);
+    }
+    return banner;
 }
 
 lv_obj_t* Skin::createFacts(lv_obj_t* parent) {

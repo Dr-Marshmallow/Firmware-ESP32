@@ -218,7 +218,8 @@ public:
         ui::createLabel(column, name, fonts.text, colors.muted);
         result.value = createLabel(column, "", fonts.title);
         result.slider = createSliderObject(column, min, max);
-        lv_obj_set_width(result.slider, 100);
+        // Più stretto che alto anche quando sopra c'è il brano: così resta in piedi.
+        lv_obj_set_width(result.slider, 76);
         lv_obj_set_flex_grow(result.slider, 1);
         lv_obj_set_style_pad_hor(result.slider, 0, 0);
         lv_obj_set_style_pad_ver(result.slider, 13, 0);

@@ -1,72 +1,44 @@
 #include "ScreenSaverApp.h"
 
-#include <new>
-
 #include "ChoiceList.h"
+#include "Draw.h"
 #include "ScreenSaverRegistry.h"
 #include "Skin.h"
-
-namespace {
-constexpr uint32_t kFrameMs = 40;
-}  // namespace
+#include "UiLayout.h"
 
 void ScreenSaverApp::onStart(lv_obj_t* parent) {
     ui::beginChoices(parent);
 
-    message_ = ui::skin().createText(
-        parent, "Scegli lo screen saver.\nPer uscire tocca lo schermo.");
+    message_ = ui::skin().createText(parent, "Per uscire tocca lo schermo.");
 
+    // In orizzontale stanno in due colonne.
+    const size_t columns = ui::isLandscape() ? 2 : 1;
+    const size_t rows = (kScreenSaverCount + columns - 1) / columns;
+    lv_obj_t* column = parent;
+    lv_obj_t* row = parent;
+    if (columns > 1) {
+        row = ui::createFlow(parent, LV_FLEX_FLOW_ROW, lv_pct(100), 0,
+                             LV_MIN(ui::skin().metrics.gap, 4));
+        lv_obj_set_flex_grow(row, 1);
+    }
     for (size_t i = 0; i < kScreenSaverCount; ++i) {
-        ui::addChoice(parent, kScreenSavers[i].name, i, i + 1 == kScreenSaverCount, onChosen, this);
+        if (columns > 1 && i % rows == 0) {
+            column = ui::createPlain(row, 0, lv_pct(100));
+            lv_obj_set_flex_grow(column, 1);
+            ui::beginChoices(column);
+        }
+        const bool last = i % rows == rows - 1 || i + 1 == kScreenSaverCount;
+        lv_obj_t* choice =
+            ui::addChoice(column, kScreenSavers[i].name, i, last, onChosen, this);
+        // Nelle colonne strette la freccia coprirebbe il nome.
+        if (columns > 1 && lv_obj_get_child_count(choice) > 1) {
+            lv_obj_delete(lv_obj_get_child(choice, 1));
+        }
     }
-
-    // Copre tutto lo schermo, compresa la barra con il titolo.
-    lv_obj_t* screen = lv_obj_get_screen(parent);
-    canvas_ = lv_canvas_create(screen);
-    lv_obj_set_ignore_layout(canvas_, true);
-    lv_obj_set_pos(canvas_, 0, 0);
-    lv_obj_set_clickable(canvas_, true);
-    lv_obj_set_hidden(canvas_, true);
-    lv_obj_add_event_cb(canvas_, onTouched, LV_EVENT_CLICKED, this);
-}
-
-void ScreenSaverApp::onTick(uint32_t nowMs) {
-    const uint32_t elapsed = nowMs - lastDrawMs_;
-    if (!saver_ || elapsed < kFrameMs) return;
-    lastDrawMs_ = nowMs;
-    if (saver_->draw(frame_, elapsed)) lv_obj_invalidate(canvas_);
-}
-
-void ScreenSaverApp::play(size_t index) {
-    const int32_t width = lv_display_get_horizontal_resolution(lv_display_get_default());
-    const int32_t height = lv_display_get_vertical_resolution(lv_display_get_default());
-    // L'immagine occupa circa 150 KB: si crea solo quando serve.
-    pixels_.reset(new (std::nothrow) uint16_t[static_cast<size_t>(width * height)]());
-    if (pixels_) saver_ = kScreenSavers[index].create(lv_tick_get());
-    if (!saver_) {
-        pixels_.reset();
-        lv_label_set_text(message_, "Memoria insufficiente per lo screen saver.");
-        return;
-    }
-
-    frame_ = {pixels_.get(), static_cast<int>(width), static_cast<int>(height)};
-    lv_canvas_set_buffer(canvas_, pixels_.get(), width, height, LV_COLOR_FORMAT_RGB565);
-    saver_->draw(frame_, 0);
-    lastDrawMs_ = lv_tick_get();
-    lv_obj_set_hidden(canvas_, false);
-}
-
-void ScreenSaverApp::stop() {
-    // Il canvas nascosto non viene più disegnato, quindi non legge l'immagine liberata.
-    lv_obj_set_hidden(canvas_, true);
-    saver_.reset();
-    pixels_.reset();
 }
 
 void ScreenSaverApp::onChosen(lv_event_t* event) {
-    static_cast<ScreenSaverApp*>(lv_event_get_user_data(event))->play(ui::choiceIndex(event));
-}
-
-void ScreenSaverApp::onTouched(lv_event_t* event) {
-    static_cast<ScreenSaverApp*>(lv_event_get_user_data(event))->stop();
+    auto* self = static_cast<ScreenSaverApp*>(lv_event_get_user_data(event));
+    if (self->player_.play(ui::choiceIndex(event), self->clock_)) return;
+    lv_label_set_text(self->message_, "Memoria insufficiente per lo screen saver.");
 }

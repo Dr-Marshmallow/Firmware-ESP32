@@ -285,6 +285,21 @@ lv_obj_t* FlatSkin::fillMedia(lv_obj_t* page) {
     return page;
 }
 
+TrackView FlatSkin::createTrack(lv_obj_t* page) {
+    TrackView view = Skin::createTrack(page);
+    // Con i riquadri a tutta larghezza il testo non tocca comunque il bordo.
+    if (view.row && metrics.padding == 0) lv_obj_set_style_pad_right(view.row, 8, 0);
+    return view;
+}
+
+void FlatSkin::showTrack(const TrackView& track, lv_obj_t*, bool shown) {
+    if (!track.row) return;
+    lv_obj_set_hidden(track.row, !shown);
+    lv_obj_t* page = lv_obj_get_parent(track.row);
+    lv_obj_set_style_pad_row(page, shown ? LV_MIN(metrics.gap, 3) : metrics.gap, 0);
+    lv_obj_set_style_pad_ver(page, LV_MIN(metrics.padding, shown ? 5 : 10), 0);
+}
+
 lv_obj_t* FlatSkin::createMediaKeys(lv_obj_t* page) {
     return createFlow(page, LV_FLEX_FLOW_ROW, lv_pct(100), 48, metrics.gap);
 }

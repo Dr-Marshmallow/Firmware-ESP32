@@ -8,6 +8,7 @@
 #include "Settings.h"
 #include "Shell.h"
 #include "Skin.h"
+#include "SystemLayer.h"
 #include "board/DeviceHal.h"
 #include "board/Display.h"
 #include "board/InstallerDrive.h"
@@ -27,6 +28,7 @@ PcLink pc(usb);
 AppContext context{hal, settings, pc};
 Shell shell;
 AppManager apps(kApps, kAppCount, context, shell);
+SystemLayer systemLayer(context, apps, shell);
 
 [[noreturn]] void halt(const char* reason) {
     for (;;) {
@@ -61,6 +63,7 @@ void loop() {
     pc.update(now);
     installerDrive.update(now, pc.connected());
     apps.update(now);
+    systemLayer.update(now);
     const uint32_t nextMs = lv_timer_handler();
     delay(constrain(nextMs, 1U, 5U));
 }

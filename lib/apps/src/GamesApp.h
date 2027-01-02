@@ -14,6 +14,7 @@ public:
     void onTick(uint32_t nowMs) override;
     void onStop() override;
     bool onBack() override;
+    bool keepsAwake() const override { return game_ != nullptr; }
 
 private:
     void showList();

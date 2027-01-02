@@ -21,6 +21,7 @@ public:
     void onStart(lv_obj_t* parent) override;
     void onTick(uint32_t nowMs) override;
     void onStop() override;
+    bool keepsAwake() const override { return true; }
 
 private:
     void addAxes();

@@ -22,6 +22,7 @@
 #include "ScreenSaverRegistry.h"
 #include "Shell.h"
 #include "Skin.h"
+#include "SystemLayer.h"
 
 namespace {
 uint16_t frame[240 * 320];
@@ -59,11 +60,13 @@ PcLink pc(channel);
 AppContext context{hal, settings, pc};
 Shell shell;
 AppManager apps(kApps, kAppCount, context, shell);
+SystemLayer systemLayer(context, apps, shell);
 
 void run(uint32_t ms) {
     for (const uint32_t end = now + ms; now < end; now += 5) {
         pc.update(now);
         apps.update(now);
+        systemLayer.update(now);
         lv_timer_handler();
     }
 }
@@ -111,6 +114,21 @@ lv_obj_t* findLabel(const char* text, lv_obj_t* root = lv_screen_active()) {
         if (lv_obj_t* found = findLabel(text, lv_obj_get_child(root, static_cast<int32_t>(i)))) {
             return found;
         }
+    }
+    return nullptr;
+}
+
+/// Come findLabel(), ma solo dopo l'etichetta con il testo `after`.
+lv_obj_t* findAfter(const char* text, const char* after, bool& passed,
+                    lv_obj_t* root = lv_screen_active()) {
+    if (lv_obj_check_type(root, &lv_label_class)) {
+        const char* label = lv_label_get_text(root);
+        if (passed && std::strcmp(label, text) == 0) return root;
+        passed = passed || std::strstr(label, after);
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
+        lv_obj_t* child = lv_obj_get_child(root, static_cast<int32_t>(i));
+        if (lv_obj_t* found = findAfter(text, after, passed, child)) return found;
     }
     return nullptr;
 }
@@ -178,6 +196,11 @@ void checkFits(lv_obj_t* root = lv_screen_active()) {
 
 void tapBack() { tap(20, 20); }
 
+lv_obj_t* canvasOnTop() {
+    lv_obj_t* top = lv_obj_get_child(lv_screen_active(), -1);
+    return lv_obj_check_type(top, &lv_canvas_class) && !lv_obj_is_hidden(top) ? top : nullptr;
+}
+
 void begin() {
     lv_init();
     lv_tick_set_cb([] { return now; });
@@ -210,6 +233,8 @@ void begin() {
 void setUp() {}
 void tearDown() {
     pressed = false;
+    settings.saveRest({});
+    if (canvasOnTop()) tap(5, 5);
     apps.close();
     run(300);
 }
@@ -282,7 +307,9 @@ void test_pc_deck_shows_state_and_sends_controls() {
     TEST_ASSERT_NOT_NULL(findValue("Volume", "40%"));
     TEST_ASSERT_NOT_NULL(findValue("Luminosità", "70%"));
     channel.sent.clear();
-    for (const char* key : {LV_SYMBOL_PREV, LV_SYMBOL_PLAY, LV_SYMBOL_NEXT}) tapLabel(key);
+    for (const char* key : {LV_SYMBOL_PREV, ui::skin().playPauseSymbol(), LV_SYMBOL_NEXT}) {
+        tapLabel(key);
+    }
     TEST_ASSERT_EQUAL_STRING("{\"t\":\"media\",\"v\":\"previous\"}\n"
                              "{\"t\":\"media\",\"v\":\"playpause\"}\n"
                              "{\"t\":\"media\",\"v\":\"next\"}\n",
@@ -309,6 +336,57 @@ void test_pc_deck_shows_state_and_sends_controls() {
     run(1500);
     pcSends("", 33);
     TEST_ASSERT_NOT_NULL(findValue("Volume", "33%"));
+}
+
+std::string readFile(const std::string& path) {
+    std::ifstream file(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(file), {}};
+}
+
+void test_pc_deck_shows_the_track() {
+    tapLabel("PC Deck");
+    pcSends();
+    tapLabel("Media");
+    TEST_ASSERT_NULL(findLabel("Bohemian"));
+    pcSends("{\"t\":\"track\",\"playing\":true,\"title\":\"Bohemian Rhapsody - Remastered 2011\","
+            "\"artist\":\"Queen\"}\n");
+    lv_obj_t* title = findLabel("Bohemian");
+    TEST_ASSERT_TRUE(isShown(title));
+    TEST_ASSERT_TRUE(isShown(findLabel("Queen")));
+    TEST_ASSERT_NOT_NULL(findLabel(LV_SYMBOL_PAUSE));
+    checkFits();
+    const bool portrait = screenHeight() > screenWidth();
+    for (const std::string& message : imageMessages(70, readFile("test/data/cover.jpg"))) {
+        std::string text = message;
+        const size_t size = text.find(",\"size\"");
+        if (size != std::string::npos) text.insert(size, ",\"cover\":true");
+        channel.receive(text);
+    }
+    run(200);
+    TEST_ASSERT_NOT_NULL(pc.cover().get());
+    if (portrait) {
+        lv_obj_t* row = lv_obj_get_parent(lv_obj_get_parent(title));
+        TEST_ASSERT_NOT_NULL(lv_image_get_src(lv_obj_get_child(row, 0)));
+    }
+    snapshot("pc-deck-track");
+    checkFits();
+
+    // In pausa resta tutto, tranne il simbolo del tasto.
+    pcSends("{\"t\":\"track\",\"playing\":false,\"title\":\"Bohemian Rhapsody - Remastered 2011\","
+            "\"artist\":\"Queen\"}\n");
+    TEST_ASSERT_NOT_NULL(findLabel(LV_SYMBOL_PLAY));
+    TEST_ASSERT_NULL(findLabel(LV_SYMBOL_PAUSE));
+    TEST_ASSERT_NOT_NULL(pc.cover().get());
+    // In orizzontale il brano sta nella barra del titolo solo con questa scheda.
+    tapLabel("Trackpad");
+    run(500);
+    if (!portrait) TEST_ASSERT_FALSE(isShown(title));
+    tapLabel("Media");
+    pcSends("{\"t\":\"track\"}\n");
+    TEST_ASSERT_NULL(findLabel("Bohemian"));
+    TEST_ASSERT_NULL(pc.cover().get());
+    TEST_ASSERT_NOT_NULL(findLabel(ui::skin().playPauseSymbol()));
+    checkFits();
 }
 
 void test_pc_deck_trackpad() {
@@ -365,7 +443,8 @@ void test_pc_deck_trackpad() {
 void test_pc_deck_launches_apps_and_shows_errors() {
     tapLabel("PC Deck");
     pcSends("{\"t\":\"apps\",\"names\":[\"Browser\",\"Esplora file\",\"Blocco note\",\"Calcolatrice\","
-            "\"Gestione attività\",\"Terminale\",\"Claude\",\"Pannello di controllo\"]}\n");
+            "\"Gestione attività\",\"Terminale\",\"Claude\",\"Pannello di controllo\",\"Annulla\",\"Blocca il PC\"],"
+            "\"kinds\":\"ppppppppka\"}\n");
     tapLabel("App");
     snapshot("pc-deck-apps");
     channel.sent.clear();
@@ -425,7 +504,7 @@ void test_every_orientation_can_be_chosen_directly() {
 void test_main_pages_fit_without_scrolling() {
     tapLabel("Impostazioni");
     checkFits();
-    for (const char* page : {"Stile", "Sistema"}) {
+    for (const char* page : {"Stile", "Riposo", "Sistema"}) {
         tapLabel(page);
         checkFits();
         tapBack();
@@ -585,15 +664,6 @@ void drag(int fromX, int toX, int y) {
 
 /// Copia dello schermo, per capire se l'immagine è cambiata.
 std::string screenCopy() { return {reinterpret_cast<const char*>(frame), sizeof(frame)}; }
-
-std::string readFile(const std::string& path) {
-    std::string data;
-    std::FILE* file = std::fopen(path.c_str(), "rb");
-    TEST_ASSERT_NOT_NULL(file);
-    for (int c = std::fgetc(file); c != EOF; c = std::fgetc(file)) data += static_cast<char>(c);
-    std::fclose(file);
-    return data;
-}
 
 void pcSendsImage(int id, const std::string& data, const std::string& name = "") {
     for (const std::string& message : imageMessages(id, data, name)) channel.receive(message);
@@ -915,6 +985,175 @@ void test_screen_savers_fill_the_screen_until_touched() {
     }
 }
 
+/// Passa il tempo senza che nessuno tocchi lo schermo.
+void leaveAlone(uint32_t minutes) {
+    now += minutes * 60 * 1000;
+    run(200);
+}
+
+/// Il riposo si sceglie nelle impostazioni, parte in ogni app e restituisce la stessa schermata.
+void test_rest_starts_and_wakes_without_pressing_anything() {
+    settings.previewBrightness(70);
+    settings.saveBrightness();
+    tapLabel("Impostazioni");
+    tapLabel("Riposo");
+    tapLabel("10");  // Il primo è l'attesa.
+    tapLabel("Orologio");
+    bool title = false;
+    lv_obj_t* five = findAfter("5", "spento", title);
+    TEST_ASSERT_NOT_NULL(five);
+    lv_area_t area;
+    lv_obj_get_coords(five, &area);
+    tap((area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2);
+    TEST_ASSERT_EQUAL(10, settings.rest().waitMinutes);
+    TEST_ASSERT_EQUAL(3, settings.rest().saver);
+    TEST_ASSERT_EQUAL(5, settings.rest().offMinutes);
+    snapshot("rest");
+    Settings reloaded(hal);
+    reloaded.begin();
+    TEST_ASSERT_EQUAL(settings.rest().pack(), reloaded.rest().pack());
+    tapBack();
+    tapBack();
+
+    for (const char* name : {"", "Impostazioni", "SD card", "LED", "Piano", "PC Deck"}) {
+        if (*name) tapLabel(name);
+        const AppDescriptor* app = apps.current();
+        const lv_obj_t* screen = lv_screen_active();
+        leaveAlone(9);
+        TEST_ASSERT_NULL_MESSAGE(canvasOnTop(), name);
+        leaveAlone(1);
+        TEST_ASSERT_NOT_NULL_MESSAGE(canvasOnTop(), name);
+        TEST_ASSERT_EQUAL(70, hal.brightness);
+        leaveAlone(5);
+        TEST_ASSERT_EQUAL(0, hal.brightness);
+        // Sotto c'è il tasto Indietro, o la prima applicazione: il tocco sveglia soltanto.
+        if (*name) tapBack(); else tap(60, 90);
+        TEST_ASSERT_EQUAL(70, hal.brightness);
+        TEST_ASSERT_NULL(canvasOnTop());
+        TEST_ASSERT_EQUAL_PTR(app, apps.current());
+        TEST_ASSERT_EQUAL_PTR(screen, lv_screen_active());
+        leaveAlone(9);
+        TEST_ASSERT_NULL(canvasOnTop());
+        if (*name) tapBack();
+    }
+}
+
+void test_rest_waits_for_what_is_in_use() {
+    Rest rest;
+    rest.waitMinutes = 5;
+    settings.saveRest(rest);
+    for (const char* name : {"Fotocamera", "Fonometro"}) {
+        tapLabel(name);
+        leaveAlone(30);
+        TEST_ASSERT_NULL_MESSAGE(canvasOnTop(), name);
+        tapBack();
+    }
+    tapLabel("Giochi");
+    tapLabel("Blackjack");
+    leaveAlone(30);
+    TEST_ASSERT_NULL(canvasOnTop());
+    tapBack();
+    leaveAlone(5);
+    TEST_ASSERT_NOT_NULL(canvasOnTop());  // L'elenco dei giochi non è una partita.
+    tapBack();
+    tapBack();
+
+    tapLabel("Impostazioni");
+    TEST_ASSERT_FALSE(apps.keepsAwake());
+    tapLabel("Calibra il tocco");
+    TEST_ASSERT_TRUE(apps.keepsAwake());
+    apps.close();
+    run(200);
+
+    tapLabel("PC Deck");
+    pcSends();
+    now += 30 * 60 * 1000;
+    channel.receive("{\"t\":\"state\",\"cpu\":1}\n");
+    run(200);
+    TEST_ASSERT_NULL(canvasOnTop());  // La scheda Monitor resta visibile.
+    rest.overMonitor = true;
+    settings.saveRest(rest);
+    run(200);
+    TEST_ASSERT_NOT_NULL(canvasOnTop());
+    tapBack();
+    settings.saveRest({});
+    leaveAlone(60);
+    TEST_ASSERT_NULL(canvasOnTop());
+}
+
+void test_time_appears_once_the_pc_sends_it() {
+    lv_obj_t* header = lv_obj_get_child(lv_screen_active(), 0);
+    channel.receive("{\"t\":\"time\",\"v\":1798914570}\n");  // 2 gennaio 2027, 18:29:30.
+    run(100);
+    TEST_ASSERT_NOT_NULL(findLabel("18:29", header));
+    run(31000);
+    TEST_ASSERT_NOT_NULL(findLabel("18:30", header));
+    snapshot("home-time");
+    tapLabel("LED");
+    tapBack();
+    TEST_ASSERT_NOT_NULL(findLabel("18:30"));
+    channel.receive("{\"t\":\"time\",\"v\":1798918170}\n");  // Cambio dell'ora legale.
+    run(100);
+    TEST_ASSERT_NOT_NULL(findLabel("19:29"));
+}
+
+/// La fascia compare sopra ogni schermata e il LED lampeggia, poi tutto torna com'era.
+void test_claude_alert_blinks_until_touched() {
+    settings.previewLed({true, 240, 100, 100});
+    settings.saveLed();
+    const Rgb chosen = hal.led;
+    const auto isChosen = [&] {
+        return hal.led.red == chosen.red && hal.led.green == chosen.green &&
+               hal.led.blue == chosen.blue;
+    };
+    struct Case {
+        const char* message;
+        const char* title;
+        bool waiting;
+    };
+    for (const Case& c : {Case{"permission", "Claude chiede permesso", true},
+                          Case{"question", "Claude aspetta te", true},
+                          Case{"done", "Claude ha finito", false}}) {
+        tapLabel("LED");
+        channel.receive(std::string("{\"t\":\"alert\",\"v\":\"") + c.message +
+                        "\",\"folder\":\"Firmware ESP32\"}\n");
+        run(100);
+        snapshot(("alert-" + std::string(c.message)).c_str());
+        TEST_ASSERT_NOT_NULL(findLabel(c.title, lv_layer_top()));
+        TEST_ASSERT_NOT_NULL(findLabel("Firmware ESP32", lv_layer_top()));
+        TEST_ASSERT_EQUAL(0, hal.led.blue);
+        TEST_ASSERT_GREATER_THAN(0, hal.led.green);
+        TEST_ASSERT_TRUE(c.waiting == (hal.led.red > hal.led.green));
+        run(Alerts::kBlinkMs);
+        TEST_ASSERT_EQUAL(0, hal.led.green);
+        tapBack();  // Il tasto Indietro è sotto la fascia.
+        TEST_ASSERT_NULL(findLabel(c.title, lv_layer_top()));
+        TEST_ASSERT_NOT_NULL(apps.current());
+        TEST_ASSERT_TRUE(isChosen());
+        tapBack();
+    }
+
+    // Interrompe il riposo, e da solo dura al massimo dieci minuti.
+    Rest rest;
+    rest.waitMinutes = 5;
+    rest.offMinutes = 5;
+    settings.saveRest(rest);
+    leaveAlone(5);
+    leaveAlone(5);
+    TEST_ASSERT_EQUAL(0, hal.brightness);
+    channel.receive("{\"t\":\"alert\",\"v\":\"done\",\"folder\":\"\"}\n");
+    run(100);
+    TEST_ASSERT_GREATER_THAN(0, hal.brightness);
+    TEST_ASSERT_NULL(canvasOnTop());
+    run(Alerts::kDoneMs);
+    TEST_ASSERT_NULL(findLabel("Claude", lv_layer_top()));
+    TEST_ASSERT_TRUE(isChosen());
+    settings.saveRest({});
+    settings.previewLed({});
+    settings.saveLed();
+    run(100);
+}
+
 void test_app_can_close_while_a_screen_saver_runs() {
     tapLabel("Screen saver");
     tapLabel(kScreenSavers[0].name);
@@ -1093,6 +1332,7 @@ void runStyled() {
     RUN_TEST(test_brightness_slider_applies_and_saves_on_exit);
     RUN_TEST(test_pc_deck_waits_for_the_pc);
     RUN_TEST(test_pc_deck_shows_state_and_sends_controls);
+    RUN_TEST(test_pc_deck_shows_the_track);
     RUN_TEST(test_pc_deck_trackpad);
     RUN_TEST(test_pc_deck_launches_apps_and_shows_errors);
     RUN_TEST(test_pc_deck_shows_claude_limits);
@@ -1101,6 +1341,9 @@ void runStyled() {
     RUN_TEST(test_display_test_shows_touch_position);
     RUN_TEST(test_system_info_opens_from_settings);
     RUN_TEST(test_led_color_and_intensity);
+    RUN_TEST(test_rest_starts_and_wakes_without_pressing_anything);
+    RUN_TEST(test_time_appears_once_the_pc_sends_it);
+    RUN_TEST(test_claude_alert_blinks_until_touched);
     RUN_TEST(test_camera_shoots_and_saves);
     RUN_TEST(test_sound_meter_shows_level_and_history);
     RUN_TEST(test_piano_plays_the_touched_keys);
@@ -1122,6 +1365,7 @@ void runAll() {
     RUN_TEST(test_style_is_chosen_from_settings);
     RUN_TEST(test_screen_savers_fill_the_screen_until_touched);
     RUN_TEST(test_app_can_close_while_a_screen_saver_runs);
+    RUN_TEST(test_rest_waits_for_what_is_in_use);
 }
 
 int main() {

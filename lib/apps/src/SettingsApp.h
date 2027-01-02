@@ -9,7 +9,7 @@
 #include "AppContext.h"
 #include "Skin.h"
 
-/// Impostazioni della scheda: luminosità, orientamento e stile, calibrazione e prova del tocco,
+/// Impostazioni della scheda: luminosità, orientamento, stile e riposo, calibrazione e prova del tocco,
 /// informazioni di sistema.
 class SettingsApp : public App {
 public:
@@ -19,6 +19,7 @@ public:
     void onTick(uint32_t nowMs) override;
     void onStop() override;
     bool onBack() override;
+    bool keepsAwake() const override { return calibration_.has_value(); }
 
 private:
     void showSettings();

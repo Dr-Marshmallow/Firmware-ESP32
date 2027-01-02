@@ -42,6 +42,7 @@ private:
 | `onTick(nowMs)` | Di continuo, mentre è aperta | Aggiorna i dati |
 | `onStop()` | Prima della chiusura | Salva i dati, ferma ciò che hai avviato |
 | `onBack()` | Al tasto Indietro | Facoltativo: torna a una schermata precedente dell'app |
+| `keepsAwake()` | Di continuo, mentre è aperta | Facoltativo: `true` se lo schermo deve restare acceso anche senza tocchi, come durante una partita |
 
 ## 2. Registrala
 

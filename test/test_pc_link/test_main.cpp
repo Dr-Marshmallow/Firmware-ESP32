@@ -90,7 +90,7 @@ void test_reads_apps_up_to_the_limit() {
     for (int i = 0; i < 20; ++i) text += ",\"a\"";
     f.receive(text + "]}\n");
     TEST_ASSERT_EQUAL(PcLink::kMaxApps, f.link.apps().size());
-    TEST_ASSERT_EQUAL_STRING("Città", f.link.apps()[0].c_str());
+    TEST_ASSERT_EQUAL_STRING("Città", f.link.apps()[0].name.c_str());
 }
 
 void test_reads_claude_usage() {
@@ -356,6 +356,83 @@ void test_incomplete_or_absurd_images_are_dropped() {
     TEST_ASSERT_NULL(f.link.takePreview().get());
 }
 
+void test_reads_time_and_keeps_counting() {
+    Fixture f;
+    TEST_ASSERT_FALSE(f.link.clock().known());
+    f.receive("{\"t\":\"time\",\"v\":1798918199}\n", 500);  // 2027-01-02 19:29:59
+    TEST_ASSERT_TRUE(f.link.clock().known());
+    LocalTime time = f.link.clock().time();
+    TEST_ASSERT_EQUAL(2027, time.year);
+    TEST_ASSERT_EQUAL(1, time.month);
+    TEST_ASSERT_EQUAL(2, time.day);
+    TEST_ASSERT_EQUAL(5, time.weekday);
+    TEST_ASSERT_EQUAL(19, time.hour);
+    TEST_ASSERT_EQUAL(29, time.minute);
+    f.link.update(1400);
+    TEST_ASSERT_EQUAL(59, f.link.clock().time().second);
+    f.link.update(1500);
+    TEST_ASSERT_EQUAL(30, f.link.clock().time().minute);
+    for (uint32_t ms = 1500; ms <= 1500 + 86400000U; ms += 400000) f.link.update(ms);
+    TEST_ASSERT_FALSE(f.link.connected());  // Senza PC l'ora prosegue.
+    TEST_ASSERT_EQUAL(3, f.link.clock().time().day);
+    TEST_ASSERT_EQUAL(6, f.link.clock().time().weekday);
+    f.receive("{\"t\":\"time\",\"v\":1835395200}\n", 90000000);  // Anno bisestile.
+    time = f.link.clock().time();
+    TEST_ASSERT_EQUAL(29, time.day);
+    TEST_ASSERT_EQUAL(2, time.month);
+    f.receive("{\"t\":\"time\",\"v\":\"ieri\"}\n{\"t\":\"time\"}\n", 90000000);
+    TEST_ASSERT_EQUAL(29, f.link.clock().time().day);
+}
+
+void test_reads_alerts() {
+    Fixture f;
+    const uint32_t before = f.link.alertRevision();
+    f.receive("{\"t\":\"alert\",\"v\":\"boh\",\"folder\":\"x\"}\n");
+    TEST_ASSERT_EQUAL(before, f.link.alertRevision());
+    f.receive("{\"t\":\"alert\",\"v\":\"permission\",\"folder\":\"Casa\"}\n");
+    TEST_ASSERT_NOT_EQUAL(before, f.link.alertRevision());
+    TEST_ASSERT_TRUE(f.link.alert().kind == AlertKind::Permission);
+    TEST_ASSERT_EQUAL_STRING("Casa", f.link.alert().folder.c_str());
+    f.receive("{\"t\":\"alert\",\"v\":\"done\"}\n");
+    TEST_ASSERT_TRUE(f.link.alert().kind == AlertKind::Done);
+    TEST_ASSERT_EQUAL_STRING("", f.link.alert().folder.c_str());
+}
+
+void test_app_kinds_are_optional() {
+    Fixture f;
+    f.receive("{\"t\":\"apps\",\"names\":[\"A\",\"B\",\"C\"],\"kinds\":\"pka\"}\n");
+    TEST_ASSERT_TRUE(f.link.apps()[0].kind == AppKind::Program);
+    TEST_ASSERT_TRUE(f.link.apps()[1].kind == AppKind::Keys);
+    TEST_ASSERT_TRUE(f.link.apps()[2].kind == AppKind::Action);
+    // Un programma precedente non li manda, uno futuro può aggiungerne.
+    f.receive("{\"t\":\"apps\",\"names\":[\"A\",\"B\",\"C\"],\"kinds\":\"z\"}\n");
+    for (const PcApp& app : f.link.apps()) TEST_ASSERT_TRUE(app.kind == AppKind::Program);
+}
+
+void test_track_and_cover_last_until_the_pc_leaves() {
+    Fixture f;
+    f.receive(kState);
+    TEST_ASSERT_FALSE(f.link.track().known);
+    f.receive("{\"t\":\"track\",\"playing\":true,\"title\":\"Uno\",\"artist\":\"Anna\"}\n");
+    TEST_ASSERT_TRUE(f.link.track().known);
+    TEST_ASSERT_TRUE(f.link.track().playing);
+    TEST_ASSERT_EQUAL_STRING("Uno", f.link.track().title.c_str());
+
+    f.receive("{\"t\":\"image\",\"id\":7,\"size\":3,\"cover\":true}\n");
+    f.receive("{\"t\":\"data\",\"id\":7,\"at\":0,\"v\":\"QUJD\"}\n");
+    TEST_ASSERT_NOT_NULL(f.link.cover().get());
+    TEST_ASSERT_EQUAL(3, f.link.cover()->size);
+    TEST_ASSERT_NULL(f.link.takePreview().get());  // Non è un'immagine della webcam.
+
+    f.receive("{\"t\":\"track\"}\n");
+    TEST_ASSERT_FALSE(f.link.track().known);
+    f.receive("{\"t\":\"track\",\"playing\":false,\"title\":\"Due\"}\n");
+    TEST_ASSERT_TRUE(f.link.track().known);
+    f.link.update(60000);
+    TEST_ASSERT_FALSE(f.link.track().known);
+    TEST_ASSERT_NULL(f.link.cover().get());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_says_hello_until_the_pc_answers);
@@ -375,5 +452,9 @@ int main() {
     RUN_TEST(test_trackpad_moves_faster_with_speed_and_scrolls);
     RUN_TEST(test_images_arrive_in_pieces);
     RUN_TEST(test_incomplete_or_absurd_images_are_dropped);
+    RUN_TEST(test_reads_time_and_keeps_counting);
+    RUN_TEST(test_reads_alerts);
+    RUN_TEST(test_app_kinds_are_optional);
+    RUN_TEST(test_track_and_cover_last_until_the_pc_leaves);
     return UNITY_END();
 }

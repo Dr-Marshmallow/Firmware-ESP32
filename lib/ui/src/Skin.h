@@ -5,6 +5,7 @@
 #include <functional>
 
 #include "App.h"
+#include "UiIcons.h"
 
 // Stili dell'interfaccia. Le applicazioni creano i componenti con ui::skin(), che li disegna
 // nello stile scelto dall'utente, e ne usano colori e caratteri.
@@ -47,6 +48,15 @@ struct Metrics {
     int32_t padding;
     int32_t gap;
     int32_t radius;
+};
+
+/// Brano in riproduzione. Senza `row` lo stile non ha posto per mostrarlo.
+struct TrackView {
+    static constexpr int32_t kCover = 40;  ///< Lato della copertina.
+    lv_obj_t* row = nullptr;
+    lv_obj_t* cover = nullptr;
+    lv_obj_t* title = nullptr;
+    lv_obj_t* artist = nullptr;
 };
 
 struct Slider {
@@ -172,6 +182,10 @@ public:
     /// Tasto multimediale. Restituisce l'etichetta con il simbolo.
     virtual lv_obj_t* createMediaKey(lv_obj_t* keys, const char* symbol, bool main);
     virtual const char* playPauseSymbol() const { return LV_SYMBOL_PLAY LV_SYMBOL_PAUSE; }
+    /// Riga nascosta in cima alla scheda Media con il brano, solo in verticale.
+    virtual TrackView createTrack(lv_obj_t* page);
+    /// Mostra la riga del brano: cursori e tasti le lasciano un po' di posto.
+    virtual void showTrack(const TrackView& track, lv_obj_t* keys, bool shown);
     virtual lv_obj_t* createPad(lv_obj_t* page);
     /// Riempie `pad` con i suggerimenti, al posto dei precedenti.
     virtual void showHints(lv_obj_t* pad, const Hint* hints, size_t count);
@@ -191,6 +205,13 @@ public:
     virtual void styleOverlay(lv_obj_t* label);
     /// Avviso di un errore.
     virtual void styleAlert(lv_obj_t* label);
+    /// Testo a destra del titolo, per una schermata che ne ha appena creato la barra.
+    lv_obj_t* createHeaderNote(lv_obj_t* screen, const lv_font_t* font, int32_t width);
+    /// Simbolo piccolo nell'angolo di un pulsante.
+    void addCornerSymbol(lv_obj_t* button, const char* symbol) const;
+    /// Fascia in cima allo schermo con un avviso; `urgent` se aspetta l'utente.
+    virtual lv_obj_t* createBanner(lv_obj_t* parent, const char* symbol, const char* title,
+                                   const char* text, bool urgent);
     /// Informazione di una sola riga: restituisce l'etichetta da passare a showFact().
     virtual lv_obj_t* createFact(lv_obj_t* parent, const char* name, size_t index);
     virtual void showFact(lv_obj_t* fact, const char* name, const char* value);
@@ -235,7 +256,9 @@ public:
     lv_obj_t* fillMedia(lv_obj_t* page) override;
     lv_obj_t* createMediaKeys(lv_obj_t* page) override;
     lv_obj_t* createMediaKey(lv_obj_t* keys, const char* symbol, bool main) override;
-    const char* playPauseSymbol() const override { return LV_SYMBOL_PLAY; }
+    const char* playPauseSymbol() const override { return UI_SYMBOL_PLAY_PAUSE; }
+    TrackView createTrack(lv_obj_t* page) override;
+    void showTrack(const TrackView& track, lv_obj_t* keys, bool shown) override;
     lv_obj_t* createPad(lv_obj_t* page) override;
     Slider createSlider(lv_obj_t* parent, const char* name, const char* symbol, int32_t min,
                         int32_t max, bool media) override;
@@ -329,6 +352,9 @@ void setStyle(Style style);
 /// Dal valore salvato; quelli sconosciuti diventano Classica.
 Style styleFromInt(int value);
 void onStyleChanged(std::function<void()> handler);
+
+/// Larghezza in pixel di una riga di testo.
+int32_t textWidth(const char* text, const lv_font_t* font);
 
 /// Griglia di `columns` per `rows` celle uguali, che riempiono `obj`.
 void setGrid(lv_obj_t* obj, int columns, int rows, int32_t gap);

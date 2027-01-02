@@ -4,6 +4,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <utility>
 
 namespace {
 /// Byte elaborati al massimo in una chiamata: durante una foto l'interfaccia non si ferma.
@@ -21,6 +22,7 @@ UsageWindow readWindow(JsonVariantConst value) {
 }  // namespace
 
 void PcLink::update(uint32_t nowMs) {
+    clock_.update(nowMs);
     for (int count = 0; count < kMaxBytesPerUpdate; ++count) {
         const int byte = channel_.read();
         if (byte < 0) break;
@@ -39,6 +41,7 @@ void PcLink::update(uint32_t nowMs) {
         connected_ = false;
         receiver_.reset();
         cameraError_.clear();
+        setTrack({});
     }
     confirmImage(nowMs);
 
@@ -73,7 +76,13 @@ void PcLink::handleLine(uint32_t nowMs) {
         apps_.clear();
         for (JsonVariantConst name : doc["names"].as<JsonArrayConst>()) {
             if (apps_.size() == kMaxApps) break;
-            apps_.emplace_back(name | "");
+            apps_.push_back({name | "", AppKind::Program});
+        }
+        // Una lettera per pulsante: k per i tasti, a per le azioni.
+        const char* kinds = doc["kinds"] | "";
+        for (size_t i = 0; i < apps_.size() && kinds[i]; ++i) {
+            if (kinds[i] == 'k') apps_[i].kind = AppKind::Keys;
+            if (kinds[i] == 'a') apps_[i].kind = AppKind::Action;
         }
         ++appsRevision_;
     } else if (std::strcmp(type, "claude") == 0) {
@@ -81,6 +90,24 @@ void PcLink::handleLine(uint32_t nowMs) {
         claude_.session = readWindow(doc["session"]);
         claude_.week = readWindow(doc["week"]);
         ++claudeRevision_;
+    } else if (std::strcmp(type, "time") == 0) {
+        clock_.set(doc["v"] | int64_t{0}, nowMs);
+    } else if (std::strcmp(type, "track") == 0) {
+        setTrack({doc["playing"].is<bool>(), doc["playing"] | false, doc["title"] | "",
+                  doc["artist"] | ""});
+    } else if (std::strcmp(type, "alert") == 0) {
+        const char* kind = doc["v"] | "";
+        if (std::strcmp(kind, "permission") == 0) {
+            alert_.kind = AlertKind::Permission;
+        } else if (std::strcmp(kind, "question") == 0) {
+            alert_.kind = AlertKind::Question;
+        } else if (std::strcmp(kind, "done") == 0) {
+            alert_.kind = AlertKind::Done;
+        } else {
+            return;
+        }
+        alert_.folder = doc["folder"] | "";
+        ++alertRevision_;
     } else if (std::strcmp(type, "error") == 0) {
         error_ = doc["text"] | "";
         ++errorRevision_;
@@ -89,7 +116,8 @@ void PcLink::handleLine(uint32_t nowMs) {
     } else if (std::strcmp(type, "image") == 0) {
         const int id = doc["id"] | 0;
         if (!receiver_.receiving() || id != receiver_.id()) confirmed_ = 0;
-        receiver_.begin(id, doc["size"] | size_t{0}, doc["photo"] | "");
+        receiver_.begin(id, doc["size"] | size_t{0}, doc["photo"] | "",
+                        doc["cover"] | false);
         confirmMs_ = nowMs;
     } else if (std::strcmp(type, "data") == 0) {
         receiver_.add(doc["id"] | 0, doc["at"] | size_t{0}, doc["v"] | "");
@@ -145,7 +173,24 @@ void PcLink::confirmImage(uint32_t nowMs) {
     confirmMs_ = nowMs;
     if (!receiver_.complete()) return;
     std::unique_ptr<PcImage> image = receiver_.take();
-    (image->name.empty() ? preview_ : photo_) = std::move(image);
+    if (image->cover) {
+        setCover(std::move(image));
+    } else {
+        (image->name.empty() ? preview_ : photo_) = std::move(image);
+    }
+}
+
+void PcLink::setTrack(PcTrack track) {
+    // La copertina arriva dopo il brano a cui appartiene.
+    const bool same = track.known && track.title == track_.title && track.artist == track_.artist;
+    if (!same && cover_) setCover(nullptr);
+    track_ = std::move(track);
+    ++trackRevision_;
+}
+
+void PcLink::setCover(std::shared_ptr<const PcImage> cover) {
+    cover_ = std::move(cover);
+    ++coverRevision_;
 }
 
 bool PcLink::requestCamera(int width, int height) {

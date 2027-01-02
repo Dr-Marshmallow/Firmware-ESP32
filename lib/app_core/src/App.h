@@ -31,6 +31,9 @@ public:
     /// Chiamato dal tasto Indietro. Restituisce true se l'app è tornata a una propria
     /// schermata precedente, false per chiudersi.
     virtual bool onBack() { return false; }
+
+    /// Se vero, lo schermo resta acceso anche senza tocchi: qualcosa è in corso.
+    virtual bool keepsAwake() const { return false; }
 };
 
 /// Funzione che crea un'applicazione.

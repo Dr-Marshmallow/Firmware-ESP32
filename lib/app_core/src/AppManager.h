@@ -54,6 +54,9 @@ public:
     /// App aperta, oppure nullptr se è visibile la schermata principale.
     const AppDescriptor* current() const { return current_; }
 
+    /// Vero se l'app aperta vuole lo schermo acceso.
+    bool keepsAwake() const { return app_ && app_->keepsAwake(); }
+
 private:
     enum class Request { None, Open, Close, Restart };
 

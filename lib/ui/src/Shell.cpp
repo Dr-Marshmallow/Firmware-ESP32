@@ -45,6 +45,8 @@ void Shell::buildHome() {
     ui::skin().enter(nullptr);
     home_ = createScreen();
     ui::skin().createHeader(home_, "Applicazioni", false);
+    time_ = ui::skin().createHeaderNote(home_, ui::skin().fonts.title, 70);
+    lv_label_set_text(time_, timeText_.c_str());
     lv_obj_t* content = createContent(home_);
     lv_obj_set_scroll_dir(content, LV_DIR_VER);
     ui::skin().fillHome(content, apps_, count_, [this](lv_obj_t* parent, size_t index) {
@@ -53,6 +55,11 @@ void Shell::buildHome() {
         lv_obj_add_event_cb(tile, onTileClicked, LV_EVENT_CLICKED, this);
         return tile;
     });
+}
+
+void Shell::showTime(const char* time) {
+    timeText_ = time;
+    if (home_) lv_label_set_text(time_, time);
 }
 
 lv_obj_t* Shell::openAppView(const AppDescriptor& app) {

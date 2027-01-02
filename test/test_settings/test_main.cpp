@@ -131,6 +131,36 @@ void test_touch_correction_changes_gradually_and_stays_on_screen() {
     TEST_ASSERT_EQUAL(0, y);
 }
 
+void test_rest_is_kept_and_starts_off() {
+    FakeHal hal;
+    Settings settings(hal);
+    settings.begin();
+    TEST_ASSERT_EQUAL(0, settings.rest().waitMinutes);
+    settings.saveRest({10, 3, 30, true});
+    const int saves = hal.saves;
+    settings.saveRest({10, 3, 30, true});
+    TEST_ASSERT_EQUAL(saves, hal.saves);
+
+    Settings restarted(hal);
+    restarted.begin();
+    TEST_ASSERT_EQUAL(10, restarted.rest().waitMinutes);
+    TEST_ASSERT_EQUAL(3, restarted.rest().saver);
+    TEST_ASSERT_EQUAL(30, restarted.rest().offMinutes);
+    TEST_ASSERT_TRUE(restarted.rest().overMonitor);
+}
+
+void test_screen_turns_off_without_losing_the_brightness() {
+    FakeHal hal;
+    Settings settings(hal);
+    settings.begin();
+    settings.previewBrightness(35);
+    settings.setScreenOn(false);
+    TEST_ASSERT_EQUAL(0, hal.brightness);
+    settings.setScreenOn(true);
+    TEST_ASSERT_EQUAL(35, hal.brightness);
+    TEST_ASSERT_EQUAL(35, settings.brightness());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_uses_default_when_nothing_is_saved);
@@ -142,5 +172,7 @@ int main() {
     RUN_TEST(test_led_is_restored_and_saved_once);
     RUN_TEST(test_touch_correction_is_kept_for_each_rotation);
     RUN_TEST(test_touch_correction_changes_gradually_and_stays_on_screen);
+    RUN_TEST(test_rest_is_kept_and_starts_off);
+    RUN_TEST(test_screen_turns_off_without_losing_the_brightness);
     return UNITY_END();
 }

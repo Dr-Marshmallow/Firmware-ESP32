@@ -2,11 +2,9 @@
 
 #include <lvgl.h>
 
-#include <memory>
-
 #include "App.h"
 #include "AppContext.h"
-#include "ScreenSaver.h"
+#include "SaverPlayer.h"
 
 /**
  * Elenco degli screen saver. Quello scelto occupa tutto lo schermo finché non lo
@@ -14,22 +12,17 @@
  */
 class ScreenSaverApp : public App {
 public:
-    explicit ScreenSaverApp(AppContext&) {}
+    explicit ScreenSaverApp(AppContext& context) : clock_(context.pc.clock()) {}
 
     void onStart(lv_obj_t* parent) override;
-    void onTick(uint32_t nowMs) override;
+    void onTick(uint32_t nowMs) override { player_.update(nowMs, clock_); }
+    void onStop() override { player_.stop(); }
+    bool keepsAwake() const override { return player_.playing(); }
 
 private:
-    void play(size_t index);
-    void stop();
-
     static void onChosen(lv_event_t* event);
-    static void onTouched(lv_event_t* event);
 
+    const Clock& clock_;
     lv_obj_t* message_ = nullptr;
-    lv_obj_t* canvas_ = nullptr;
-    std::unique_ptr<uint16_t[]> pixels_;
-    Frame frame_{};
-    std::unique_ptr<ScreenSaver> saver_;
-    uint32_t lastDrawMs_ = 0;
+    SaverPlayer player_;
 };

@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <functional>
+#include <string>
 
 #include "AppManager.h"
 
@@ -20,6 +21,9 @@ public:
     void begin(const AppDescriptor* apps, size_t count, LaunchHandler onLaunch, BackHandler onBack,
                RestartHandler onRestart);
 
+    /// Ora da mostrare in alto nella schermata principale.
+    void showTime(const char* time);
+
     lv_obj_t* openAppView(const AppDescriptor& app) override;
     void closeAppView() override;
 
@@ -34,7 +38,9 @@ private:
     const AppDescriptor* apps_ = nullptr;
     size_t count_ = 0;
     lv_obj_t* home_ = nullptr;  ///< Manca mentre un'app è aperta: si ricrea alla chiusura.
+    lv_obj_t* time_ = nullptr;  ///< Ora nella schermata principale.
     lv_obj_t* appScreen_ = nullptr;
+    std::string timeText_;
     LaunchHandler onLaunch_;
     BackHandler onBack_;
     RestartHandler onRestart_;

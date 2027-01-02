@@ -35,6 +35,9 @@ l'immagine non è cambiata. Lo schermo può essere 240×320 o 320×240: usa semp
 `frame.width` e `frame.height`. I colori sono RGB565; `Rgb565.h` ed
 `Effects.h` contengono i calcoli più comuni.
 
+Chi ha bisogno dell'ora ridefinisce `setTime()`, chiamato prima di ogni disegno: riceve `nullptr`
+finché il PC non l'ha comunicata. Un esempio è `ClockSaver`.
+
 Se lo sfondo è un'immagine fissa, falla di 320×320 pixel e disegnala attraverso `Scene.h`: in
 verticale se ne vede la parte centrale, in orizzontale tutta la larghezza.
 
@@ -45,6 +48,8 @@ In `lib/screensavers/src/ScreenSaverRegistry.cpp`:
 ```cpp
 {"Neve", makeScreenSaver<Snow>},
 ```
+
+Aggiungilo in fondo: **Impostazioni > Riposo** memorizza la posizione nell'elenco.
 
 ## 3. Provalo
 
@@ -74,3 +79,5 @@ Fondali, pesci e piante sono disegnati da `tools/screensaver_art` e salvati in
 python tools/screensaver_art/generate.py --preview anteprima.png
 python tools/screensaver_art/generate.py hearth    # solo il caminetto
 ```
+
+I caratteri dell'orologio si rigenerano con `python tools/clock_font.py`.

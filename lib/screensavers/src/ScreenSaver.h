@@ -5,6 +5,8 @@
 #include <memory>
 #include <new>
 
+#include "Clock.h"
+
 /// Immagine a tutto schermo su cui disegna uno screen saver, in formato RGB565.
 struct Frame {
     uint16_t* pixels;
@@ -21,6 +23,9 @@ struct Frame {
 class ScreenSaver {
 public:
     virtual ~ScreenSaver() = default;
+
+    /// Data e ora, chiamato prima di ogni disegno; nullptr se non si conoscono.
+    virtual void setTime(const LocalTime* time) { (void)time; }
 
     /**
      * Fa avanzare l'animazione di `elapsedMs` e la disegna.

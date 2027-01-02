@@ -2,8 +2,12 @@
 
 #include <lvgl.h>
 
+#include <atomic>
+#include <memory>
+
 #include "App.h"
 #include "AppContext.h"
+#include "Photo.h"
 #include "Skin.h"
 #include "Trackpad.h"
 
@@ -14,11 +18,12 @@
 class PcDeckApp : public App {
 public:
     explicit PcDeckApp(AppContext& context)
-        : hal_(context.hal), pc_(context.pc), trackpad_(context.pc) {}
+        : hal_(context.hal), settings_(context.settings), pc_(context.pc), trackpad_(context.pc) {}
 
     void onStart(lv_obj_t* parent) override;
     void onTick(uint32_t nowMs) override;
     void onStop() override;
+    bool keepsAwake() const override;
 
 private:
     /// Cursore che invia al PC il valore scelto, senza inviarne troppi al secondo.
@@ -29,6 +34,15 @@ private:
         uint32_t touchedMs = 0;
         int pending = kUnknown;    ///< Valore ancora da inviare.
         uint32_t sentMs = 0;
+    };
+
+    /// Copertina, aperta fuori dal task principale.
+    struct Cover {
+        std::shared_ptr<const PcImage> image;
+        Photo photo;
+        lv_image_dsc_t picture{};
+        bool good = false;
+        std::atomic<bool> done{false};
     };
 
     void buildMonitor(lv_obj_t* page);
@@ -43,6 +57,8 @@ private:
     void showState(uint32_t nowMs);
     void showPadHint();
     void showClaude();
+    void showTrack();
+    void showCover();
     void showNotice(const char* text, uint32_t nowMs);
 
     static void onSliderChanged(lv_event_t* event);
@@ -52,6 +68,7 @@ private:
     static void onPadTouched(lv_event_t* event);
 
     Hal& hal_;
+    Settings& settings_;
     PcLink& pc_;
 
     lv_obj_t* tabs_ = nullptr;
@@ -62,6 +79,12 @@ private:
     Slider volume_;
     Slider brightness_;
     lv_obj_t* muteIcon_ = nullptr;
+    lv_obj_t* playIcon_ = nullptr;
+    lv_obj_t* mediaKeys_ = nullptr;
+    ui::TrackView track_;
+    lv_obj_t* trackNote_ = nullptr;  ///< In orizzontale il brano sta accanto al titolo.
+    std::shared_ptr<Cover> nextCover_;  ///< In preparazione.
+    std::shared_ptr<Cover> cover_;      ///< Mostrata.
     ui::Meter cpu_;
     ui::Meter gpu_;
     ui::Meter ram_;
@@ -81,4 +104,6 @@ private:
     uint32_t appsRevision_ = 0;
     uint32_t claudeRevision_ = 0;
     uint32_t errorRevision_ = 0;
+    uint32_t trackRevision_ = 0;
+    uint32_t coverRevision_ = 0;
 };

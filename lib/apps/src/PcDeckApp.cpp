@@ -2,8 +2,10 @@
 
 #include <iterator>
 #include <string>
+#include <utility>
 
 #include "Draw.h"
+#include "PhotoDecoder.h"
 #include "UiIcons.h"
 #include "UiLayout.h"
 
@@ -42,10 +44,15 @@ void PcDeckApp::onStart(lv_obj_t* parent) {
     lv_obj_align(notice_, LV_ALIGN_BOTTOM_MID, 0, -skin.metrics.tabs - 6);
     lv_obj_set_hidden(notice_, true);
 
+    if (ui::isLandscape()) {
+        trackNote_ = skin.createHeaderNote(lv_obj_get_screen(parent), skin.fonts.small, 210);
+    }
+
     // Gli errori precedenti all'apertura non interessano più; il resto va mostrato subito.
     errorRevision_ = pc_.errorRevision();
     rebuildApps();
     showClaude();
+    showTrack();
     onTick(lv_tick_get());
 }
 
@@ -70,18 +77,20 @@ void PcDeckApp::buildMedia(lv_obj_t* page) {
     createSlider(brightness_, sliders, "Luminosità", UI_SYMBOL_SUN, kMinBrightness,
                  &PcLink::setBrightness);
 
-    lv_obj_t* keys = skin.createMediaKeys(page);
+    track_ = skin.createTrack(page);
+    lv_obj_t* keys = mediaKeys_ = skin.createMediaKeys(page);
     const auto addKey = [&](const char* symbol, bool main, lv_event_cb_t onClicked) {
         lv_obj_t* icon = skin.createMediaKey(keys, symbol, main);
         lv_obj_add_event_cb(lv_obj_get_parent(icon), onClicked, LV_EVENT_CLICKED, this);
         return icon;
     };
     muteIcon_ = addKey(LV_SYMBOL_VOLUME_MAX, false, onMuteClicked);
-    // Il PC non comunica se qualcosa è in riproduzione: il tasto centrale mostra entrambi.
+    // Finché non si sa se qualcosa è in riproduzione, il tasto centrale mostra entrambi.
     const char* const symbols[] = {LV_SYMBOL_PREV, skin.playPauseSymbol(), LV_SYMBOL_NEXT};
     for (size_t i = 0; i < 3; ++i) {
         lv_obj_t* icon = addKey(symbols[i], i == 1, onMediaClicked);
         lv_obj_set_user_data(lv_obj_get_parent(icon), reinterpret_cast<void*>(i));
+        if (i == 1) playIcon_ = icon;
     }
 }
 
@@ -104,7 +113,9 @@ void PcDeckApp::rebuildApps() {
     lv_obj_set_style_pad_gap(appsPage_, skin.appGap(), 0);
 
     if (pc_.apps().empty()) {
-        skin.createText(appsPage_, "Aggiungi le applicazioni nel file config.toml sul PC.");
+        skin.createText(appsPage_, 
+                        "Scegli le applicazioni dal menu di PC Deck, accanto all'orologio di "
+                        "Windows.");
         return;
     }
     lv_obj_update_layout(appsPage_);
@@ -117,8 +128,11 @@ void PcDeckApp::rebuildApps() {
     const int32_t height =
         skin.appHeight((lv_obj_get_content_height(appsPage_) - (rows - 1) * gap) / rows);
     for (size_t i = 0; i < pc_.apps().size(); ++i) {
-        lv_obj_t* button = skin.createAppButton(appsPage_, pc_.apps()[i].c_str(), i);
+        lv_obj_t* button = skin.createAppButton(appsPage_, pc_.apps()[i].name.c_str(), i);
         lv_obj_set_size(button, width, height);
+        static constexpr const char* kSymbols[] = {LV_SYMBOL_DIRECTORY, LV_SYMBOL_KEYBOARD,
+                                                   LV_SYMBOL_CHARGE};
+        skin.addCornerSymbol(button, kSymbols[static_cast<size_t>(pc_.apps()[i].kind)]);
         lv_obj_set_user_data(button, reinterpret_cast<void*>(i));
         lv_obj_add_event_cb(button, onAppClicked, LV_EVENT_CLICKED, this);
     }
@@ -137,6 +151,12 @@ void PcDeckApp::createSlider(Slider& slider, lv_obj_t* parent, const char* name,
 
 void PcDeckApp::onStop() { trackpad_.cancel(); }
 
+bool PcDeckApp::keepsAwake() const {
+    // Chi lascia aperta la scheda Monitor la vuole vedere, se non ha scelto diversamente.
+    return pc_.connected() && !settings_.rest().overMonitor &&
+           lv_tabview_get_tab_active(tabs_) == 0;
+}
+
 void PcDeckApp::onTick(uint32_t nowMs) {
     trackpad_.update(nowMs);
     showPadHint();
@@ -154,6 +174,12 @@ void PcDeckApp::onTick(uint32_t nowMs) {
     if (stateRevision_ != pc_.stateRevision()) showState(nowMs);
     if (appsRevision_ != pc_.appsRevision()) rebuildApps();
     if (claudeRevision_ != pc_.claudeRevision()) showClaude();
+    if (trackRevision_ != pc_.trackRevision()) showTrack();
+    if (coverRevision_ != pc_.coverRevision() || nextCover_) showCover();
+    if (trackNote_) {
+        const bool media = pc_.connected() && lv_tabview_get_tab_active(tabs_) == 1;
+        if (media == lv_obj_is_hidden(trackNote_)) lv_obj_set_hidden(trackNote_, !media);
+    }
     if (errorRevision_ != pc_.errorRevision()) {
         errorRevision_ = pc_.errorRevision();
         showNotice(pc_.error().c_str(), nowMs);
@@ -221,6 +247,61 @@ void PcDeckApp::showClaude() {
     };
     show(session_, usage.session);
     show(week_, usage.week);
+}
+
+void PcDeckApp::showTrack() {
+    trackRevision_ = pc_.trackRevision();
+    const PcTrack& track = pc_.track();
+    ui::Skin& skin = ui::skin();
+    lv_label_set_text(playIcon_, !track.known    ? skin.playPauseSymbol()
+                                 : track.playing ? LV_SYMBOL_PAUSE
+                                                 : LV_SYMBOL_PLAY);
+    if (trackNote_) {
+        const bool both = !track.title.empty() && !track.artist.empty();
+        lv_label_set_text(trackNote_, (track.title + (both ? " - " : "") + track.artist).c_str());
+    }
+    if (!track_.row) return;
+    lv_label_set_text(track_.title, track.title.c_str());
+    lv_label_set_text(track_.artist, track.artist.c_str());
+    lv_obj_set_hidden(track_.artist, track.artist.empty());
+    const bool shown = !track.title.empty() || !track.artist.empty() || pc_.cover();
+    skin.showTrack(track_, mediaKeys_, shown);
+}
+
+void PcDeckApp::showCover() {
+    if (!track_.row) {
+        coverRevision_ = pc_.coverRevision();
+        return;
+    }
+    if (coverRevision_ != pc_.coverRevision()) {
+        coverRevision_ = pc_.coverRevision();
+        nextCover_.reset();  // Se si stava aprendo la precedente, il risultato non serve più.
+        lv_image_set_src(track_.cover, nullptr);
+        cover_.reset();
+        showTrack();
+        if (!pc_.cover()) return;
+        nextCover_ = std::make_shared<Cover>();
+        nextCover_->image = pc_.cover();
+        hal_.runInBackground([cover = nextCover_] {
+            cover->good = decodePhoto(cover->image->data.get(), cover->image->size,
+                                      cover->photo) == PhotoError::None;
+            cover->done = true;
+        });
+    }
+    if (!nextCover_ || !nextCover_->done) return;
+    cover_ = std::exchange(nextCover_, nullptr);
+    if (!cover_->good) return;
+    const Photo::Level& photo = cover_->photo.levels[0];
+    lv_image_header_t& header = cover_->picture.header;
+    header.magic = LV_IMAGE_HEADER_MAGIC;
+    header.cf = LV_COLOR_FORMAT_RGB565;
+    header.w = static_cast<uint32_t>(photo.width);
+    header.h = static_cast<uint32_t>(photo.height);
+    header.stride = static_cast<uint32_t>(photo.width) * sizeof(uint16_t);
+    cover_->picture.data = reinterpret_cast<const uint8_t*>(photo.pixels.get());
+    cover_->picture.data_size = header.stride * header.h;
+    lv_image_set_src(track_.cover, &cover_->picture);
+    lv_image_set_inner_align(track_.cover, LV_IMAGE_ALIGN_CENTER);
 }
 
 void PcDeckApp::showNotice(const char* text, uint32_t nowMs) {

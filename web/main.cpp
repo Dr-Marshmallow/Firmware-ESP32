@@ -23,6 +23,7 @@
 #include "Settings.h"
 #include "Shell.h"
 #include "Skin.h"
+#include "SystemLayer.h"
 
 // clang-format off
 EM_JS(void, jsBrightness, (int percent), { board.setBrightness(percent); })
@@ -198,6 +199,7 @@ PcLink pc(channel);
 AppContext context{hal, settings, pc};
 Shell shell;
 AppManager apps(kApps, kAppCount, context, shell);
+SystemLayer systemLayer(context, apps, shell);
 }  // namespace
 
 extern "C" {
@@ -208,6 +210,7 @@ EMSCRIPTEN_KEEPALIVE bool boardTick(double ms) {
     last = ms;
     pc.update(now);
     apps.update(now);
+    systemLayer.update(now);
     lv_timer_handler();
     hal.runNextJob();
     if (!changed) return false;
