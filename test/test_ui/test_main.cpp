@@ -19,6 +19,7 @@
 #include "AppRegistry.h"
 #include "ScreenSaverRegistry.h"
 #include "Shell.h"
+#include "Skin.h"
 
 namespace {
 uint16_t frame[240 * 320];
@@ -84,7 +85,9 @@ void tap(int x, int y) {
 void snapshot(const char* name) {
     const char* dir = std::getenv("SNAPSHOT_DIR");
     if (!dir) return;
-    const std::string suffix = screenWidth() > screenHeight() ? "-landscape.ppm" : ".ppm";
+    static constexpr const char* kStyles[] = {"", "-mosaic", "-dashboard", "-metro", "-pocket"};
+    const std::string suffix = std::string(kStyles[static_cast<int>(ui::style())]) +
+                               (screenWidth() > screenHeight() ? "-landscape.ppm" : ".ppm");
     std::FILE* file = std::fopen((std::string(dir) + "/" + name + suffix).c_str(), "wb");
     TEST_ASSERT_NOT_NULL(file);
     std::fprintf(file, "P6 %d %d 255\n", screenWidth(), screenHeight());
@@ -118,6 +121,57 @@ void tapLabel(const char* text) {
     lv_area_t area;
     lv_obj_get_coords(label, &area);
     tap((area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2);
+}
+
+bool classic() { return ui::style() == ui::Style::Classic; }
+
+/// Vero se l'oggetto e chi lo contiene non sono nascosti.
+bool isShown(const lv_obj_t* obj) {
+    for (; obj; obj = lv_obj_get_parent(obj)) {
+        if (lv_obj_is_hidden(obj)) return false;
+    }
+    return true;
+}
+
+/// Nello stile Classica il nome e il valore stanno insieme, negli altri sono separati.
+lv_obj_t* findValue(const char* name, const char* value) {
+    if (classic()) return findLabel((std::string(name) + ": " + value).c_str());
+    return findLabel(name) ? findLabel(value) : nullptr;
+}
+
+lv_obj_t* findSlider(int& index, lv_obj_t* root) {
+    if (lv_obj_check_type(root, &lv_slider_class) && index-- == 0) return root;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
+        if (lv_obj_t* found = findSlider(index, lv_obj_get_child(root, static_cast<int32_t>(i)))) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
+/// Il cursore numero `index` della schermata.
+lv_obj_t* sliderAt(int index) { return findSlider(index, lv_screen_active()); }
+
+/// Niente esce in basso da ciò che si vede, e niente scorre (un pixel può essere arrotondamento).
+void checkFits(lv_obj_t* root = lv_screen_active()) {
+    if (lv_obj_is_hidden(root)) return;
+    const lv_obj_class_t* type = lv_obj_get_class(root);
+    // Con le schede di lato, le pagine del PC Deck stanno una sotto l'altra.
+    const bool pages = lv_obj_get_scroll_snap_y(root) != LV_SCROLL_SNAP_NONE;
+    if (type == &lv_obj_class && !pages && lv_obj_get_scroll_bottom(root) > 1) {
+        const lv_obj_t* label = root;
+        while (label && !lv_obj_check_type(label, &lv_label_class)) {
+            label = lv_obj_get_child(label, 0);
+        }
+        char message[96];
+        snprintf(message, sizeof(message), "stile %d, %d pixel in piu': %s",
+                 static_cast<int>(ui::style()), static_cast<int>(lv_obj_get_scroll_bottom(root)),
+                 label ? lv_label_get_text(label) : "");
+        TEST_FAIL_MESSAGE(message);
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
+        checkFits(lv_obj_get_child(root, static_cast<int32_t>(i)));
+    }
 }
 
 void tapBack() { tap(20, 20); }
@@ -182,7 +236,7 @@ void test_brightness_slider_applies_and_saves_on_exit() {
     const int saves = hal.saves;
     tapLabel("Impostazioni");
     lv_area_t area;
-    lv_obj_get_coords(lv_obj_get_sibling(findLabel("Luminosità"), 1), &area);
+    lv_obj_get_coords(sliderAt(0), &area);
     tap((area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2);
     const int preview = hal.brightness;
     TEST_ASSERT_INT_WITHIN(8, 55, preview);
@@ -204,11 +258,11 @@ void test_pc_deck_waits_for_the_pc() {
     run(PcLink::kTimeoutMs + 100);
     tapLabel("PC Deck");
     snapshot("pc-deck-waiting");
-    TEST_ASSERT_FALSE(lv_obj_is_hidden(findLabel("In attesa del PC")));
+    TEST_ASSERT_TRUE(isShown(findLabel("In attesa del PC")));
     pcSends();
-    TEST_ASSERT_TRUE(lv_obj_is_hidden(findLabel("In attesa del PC")));
+    TEST_ASSERT_FALSE(isShown(findLabel("In attesa del PC")));
     run(PcLink::kTimeoutMs);
-    TEST_ASSERT_FALSE(lv_obj_is_hidden(findLabel("In attesa del PC")));
+    TEST_ASSERT_TRUE(isShown(findLabel("In attesa del PC")));
 }
 
 void test_pc_deck_shows_state_and_sends_controls() {
@@ -216,14 +270,15 @@ void test_pc_deck_shows_state_and_sends_controls() {
     pcSends("{\"t\":\"claude\",\"error\":\"\",\"session\":{\"pct\":6,\"reset\":\"19:50, tra 4h 26m\"},"
             "\"week\":{\"pct\":63,\"reset\":\"dom 10:00, tra 4g 18h\"}}\n");
     snapshot("pc-deck-monitor");
-    TEST_ASSERT_NOT_NULL(findLabel("47 °C   23%"));
-    TEST_ASSERT_NOT_NULL(findLabel("46 °C   18%"));
+    for (const char* text : {"47 °C", "46 °C", "23%", "18%"}) {
+        TEST_ASSERT_NOT_NULL_MESSAGE(findLabel(text), text);
+    }
     TEST_ASSERT_NOT_NULL(findLabel("58%"));
 
     tapLabel("Media");
     snapshot("pc-deck-media");
-    TEST_ASSERT_NOT_NULL(findLabel("Volume: 40%"));
-    TEST_ASSERT_NOT_NULL(findLabel("Luminosità: 70%"));
+    TEST_ASSERT_NOT_NULL(findValue("Volume", "40%"));
+    TEST_ASSERT_NOT_NULL(findValue("Luminosità", "70%"));
     channel.sent.clear();
     for (const char* key : {LV_SYMBOL_PREV, LV_SYMBOL_PLAY, LV_SYMBOL_NEXT}) tapLabel(key);
     TEST_ASSERT_EQUAL_STRING("{\"t\":\"media\",\"v\":\"previous\"}\n"
@@ -232,23 +287,26 @@ void test_pc_deck_shows_state_and_sends_controls() {
                              channel.sent.c_str());
 
     channel.sent.clear();
-    tapLabel(LV_SYMBOL_VOLUME_MAX);
+    lv_area_t area;
+    lv_obj_t* keys = lv_obj_get_parent(lv_obj_get_parent(findLabel(LV_SYMBOL_PREV)));
+    TEST_ASSERT_NOT_NULL(findLabel(LV_SYMBOL_VOLUME_MAX, keys));
+    lv_obj_get_coords(lv_obj_get_child(keys, 0), &area);
+    tap((area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2);
     TEST_ASSERT_EQUAL_STRING("{\"t\":\"mute\",\"v\":true}\n", channel.sent.c_str());
 
     // Dopo un tocco il cursore non torna indietro per uno stato precedente del PC.
     channel.sent.clear();
-    lv_area_t area;
-    lv_obj_t* slider = lv_obj_get_parent(findLabel("Volume: 40%"));
-    TEST_ASSERT_EQUAL(screenWidth() - 20, lv_obj_get_width(slider));
+    lv_obj_t* slider = sliderAt(0);
+    if (classic()) TEST_ASSERT_EQUAL(screenWidth() - 20, lv_obj_get_width(slider));
     lv_obj_get_coords(slider, &area);
     tap((area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2);
     TEST_ASSERT_NOT_NULL(std::strstr(channel.sent.c_str(), "{\"t\":\"volume\",\"v\":"));
-    TEST_ASSERT_NULL(findLabel("Volume: 40%"));
+    TEST_ASSERT_NULL(findValue("Volume", "40%"));
     pcSends();
-    TEST_ASSERT_NULL(findLabel("Volume: 40%"));
+    TEST_ASSERT_NULL(findValue("Volume", "40%"));
     run(1500);
     pcSends("", 33);
-    TEST_ASSERT_NOT_NULL(findLabel("Volume: 33%"));
+    TEST_ASSERT_NOT_NULL(findValue("Volume", "33%"));
 }
 
 void test_pc_deck_trackpad() {
@@ -259,39 +317,42 @@ void test_pc_deck_trackpad() {
     channel.receive("{\"t\":\"state\",\"cpu\":1,\"drag\":true}\n");
     run(100);
     snapshot("pc-deck-trackpad");
-    TEST_ASSERT_NOT_NULL(findLabel("Un dito"));
+    lv_obj_t* hint = findLabel("Un dito");
+    TEST_ASSERT_NOT_NULL(hint);
+    lv_area_t pad;  // Le schede possono stare a sinistra.
+    lv_obj_get_coords(lv_obj_get_parent(hint), &pad);
     channel.sent.clear();
-    tap(120, 150);
+    tap(pad.x1 + 110, 150);
     const std::string left = "{\"t\":\"button\",\"v\":\"left\",\"down\":";
     TEST_ASSERT_EQUAL_STRING((left + "true}\n" + left + "false}\n").c_str(), channel.sent.c_str());
     channel.sent.clear();
     spread = 60;
-    touch(100, 150);
+    touch(pad.x1 + 90, 150);
     TEST_ASSERT_NOT_NULL(findLabel("Due dita"));
     TEST_ASSERT_NULL(findLabel("Un dito"));
     release();
     TEST_ASSERT_NOT_NULL(findLabel("Un dito"));
     channel.sent.clear();
-    touch(100, 180);
-    touch(100, 150);
-    touch(100, 100);
+    touch(pad.x1 + 90, 180);
+    touch(pad.x1 + 90, 150);
+    touch(pad.x1 + 90, 100);
     release();
     TEST_ASSERT_NOT_NULL(std::strstr(channel.sent.c_str(), "{\"t\":\"scroll\",\"v\":-"));
     channel.sent.clear();
-    tap(100, 150);
+    tap(pad.x1 + 90, 150);
     spread = 0;
     TEST_ASSERT_EQUAL(0, channel.sent.find("{\"t\":\"button\",\"v\":\"right\",\"down\":true}"));
     channel.sent.clear();
-    touch(60, 120);
-    touch(100, 120);
-    touch(150, 120);
+    touch(pad.x1 + 50, 120);
+    touch(pad.x1 + 90, 120);
+    touch(pad.x1 + 140, 120);
     release();
     TEST_ASSERT_NOT_NULL(std::strstr(channel.sent.c_str(), "{\"t\":\"move\",\"x\":"));
     TEST_ASSERT_NULL(std::strstr(channel.sent.c_str(), "button"));
 
     // Chiudendo l'app subito dopo un tocco, il pulsante non resta premuto.
     channel.sent.clear();
-    touch(120, 150);
+    touch(pad.x1 + 110, 150);
     pressed = false;
     run(50);
     apps.close();
@@ -322,7 +383,7 @@ void test_pc_deck_shows_claude_limits() {
         "\"week\":{\"pct\":63,\"reset\":\"dom 10:00, tra 4g 18h\"}}\n");
     TEST_ASSERT_NOT_NULL(findLabel("Limiti di Claude"));
     TEST_ASSERT_NOT_NULL(findLabel("6%"));
-    TEST_ASSERT_NOT_NULL(findLabel("Reset: dom 10:00, tra 4g 18h"));
+    TEST_ASSERT_NOT_NULL(findLabel("Reset: dom 10:00"));
     pcSends("{\"t\":\"claude\",\"error\":\"Accesso a Claude scaduto\"}\n");
     snapshot("pc-deck-claude-error");
     TEST_ASSERT_NOT_NULL(findLabel("Accesso a Claude scaduto"));
@@ -359,21 +420,56 @@ void test_every_orientation_can_be_chosen_directly() {
 
 /// Tutto deve stare nello schermo, senza scorrere: vale per le due orientazioni.
 void test_main_pages_fit_without_scrolling() {
-    lv_obj_t* grid = lv_obj_get_parent(lv_obj_get_parent(findLabel("PC Deck")));
-    TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(grid));
+    checkFits();
     tapLabel("Impostazioni");
-    lv_obj_t* page = lv_obj_get_parent(lv_obj_get_parent(findLabel("Orientamento")));
-    TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(page));
+    checkFits();
+    for (const char* page : {"Stile", "Sistema"}) {
+        tapLabel(page);
+        checkFits();
+        tapBack();
+    }
     tapBack();
+    for (const char* page : {"LED", "Fonometro", "Giochi", "Screen saver"}) {
+        tapLabel(page);
+        checkFits();
+        tapBack();
+    }
     tapLabel("PC Deck");
     pcSends("{\"t\":\"claude\",\"error\":\"\",\"session\":{\"pct\":6,\"reset\":\"19:50, tra 4h 26m\"},"
-            "\"week\":{\"pct\":63,\"reset\":\"dom 10:00, tra 4g 18h\"}}\n");
-    lv_obj_t* monitor = lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(findLabel("RAM"))));
-    TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(monitor));
-    tapLabel("Media");
-    lv_obj_t* keys = lv_obj_get_parent(lv_obj_get_parent(findLabel(LV_SYMBOL_NEXT)));
-    lv_obj_t* media = lv_obj_get_parent(keys);
-    TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(media));
+            "\"week\":{\"pct\":63,\"reset\":\"dom 10:00, tra 4g 18h\"}}\n"
+            "{\"t\":\"state\",\"cpu\":100,\"temp\":101,\"gpu\":100,\"gputemp\":101,\"ram\":100,"
+            "\"drag\":true}\n{\"t\":\"apps\",\"names\":[\"Uno\"]}\n");
+    checkFits();
+}
+
+/// Gli stili si scelgono dalle impostazioni, che restano aperte sull'elenco.
+void test_style_is_chosen_from_settings() {
+    const ui::Style start = ui::style();
+    tapLabel("Impostazioni");
+    snapshot("settings");
+    tapLabel("Stile");
+    for (size_t i = ui::kStyleCount; i-- > 0;) {
+        const auto style = static_cast<ui::Style>(i);
+        tapLabel(ui::skinOf(style).name);
+        TEST_ASSERT_TRUE(style == ui::style());
+        TEST_ASSERT_EQUAL(i, hal.stored["style"]);
+        lv_obj_t* name = findLabel(ui::skinOf(style).name);
+        TEST_ASSERT_NOT_NULL(name);
+        TEST_ASSERT_TRUE(lv_obj_has_state(lv_obj_get_parent(name), LV_STATE_CHECKED));
+        snapshot("style");
+    }
+    tapLabel(ui::skinOf(start).name);
+    tapBack();
+    TEST_ASSERT_NOT_NULL(findLabel("Orientamento"));
+    tapBack();
+    TEST_ASSERT_NULL(apps.current());
+    // Riaprendole si trovano le impostazioni, non l'elenco.
+    tapLabel("Impostazioni");
+    TEST_ASSERT_NOT_NULL(findLabel("Orientamento"));
+
+    Settings reloaded(hal);
+    reloaded.begin();
+    TEST_ASSERT_EQUAL(static_cast<int>(start), reloaded.style());
 }
 
 void test_calibration_fixes_a_shifted_touch() {
@@ -435,7 +531,7 @@ void test_display_test_shows_touch_position() {
 void test_system_info_opens_from_settings() {
     tapLabel("Impostazioni");
     tapLabel("Sistema");
-    TEST_ASSERT_NOT_NULL(findLabel("Firmware: v0.1.0"));
+    TEST_ASSERT_NOT_NULL(findValue("Firmware", "v0.1.0"));
     run(1500);
     snapshot("system-info");
     tapBack();
@@ -445,7 +541,8 @@ void test_system_info_opens_from_settings() {
 /// Tocca la barra con questo nome a `percent` della sua larghezza.
 void tapLedSlider(const char* name, int percent) {
     lv_area_t area;
-    lv_obj_get_coords(lv_obj_get_sibling(findLabel(name), 1), &area);
+    TEST_ASSERT_NOT_NULL(findLabel(name));
+    lv_obj_get_coords(sliderAt(name[0] == 'C' ? 0 : name[0] == 'S' ? 1 : 2), &area);
     tap(area.x1 + (area.x2 - area.x1) * percent / 100, (area.y1 + area.y2) / 2);
 }
 
@@ -453,8 +550,7 @@ void test_led_color_and_intensity() {
     settings.previewLed({});
     settings.saveLed();
     tapLabel("LED");
-    lv_obj_t* page = lv_obj_get_parent(lv_obj_get_parent(findLabel("Colore")));
-    TEST_ASSERT_LESS_OR_EQUAL(0, lv_obj_get_scroll_bottom(page));
+    checkFits();
     TEST_ASSERT_EQUAL(0, hal.led.red);
     tapLabel("Accendi");
     TEST_ASSERT_GREATER_THAN(0, hal.led.red);
@@ -589,7 +685,7 @@ void test_sound_meter_shows_level_and_history() {
     playSound(62, 1);
     TEST_ASSERT_NOT_NULL(findLabel("62"));
     TEST_ASSERT_NOT_NULL(findLabel("Voci normali"));
-    TEST_ASSERT_NOT_NULL(findLabel("Min "));
+    TEST_ASSERT_NOT_NULL(findLabel("Min"));
     snapshot("sound-meter");
     playSound(90, 1);
     TEST_ASSERT_NOT_NULL(findLabel("Molto forte"));
@@ -806,7 +902,8 @@ void test_blackjack_plays_and_remembers_the_chips() {
     tapBack();
 }
 
-void runAll() {
+/// Le prove che dipendono dall'aspetto dell'interfaccia.
+void runStyled() {
     RUN_TEST(test_home_lists_every_app);
     RUN_TEST(test_every_app_opens_and_closes);
     RUN_TEST(test_brightness_slider_applies_and_saves_on_exit);
@@ -816,7 +913,6 @@ void runAll() {
     RUN_TEST(test_pc_deck_launches_apps_and_shows_errors);
     RUN_TEST(test_pc_deck_shows_claude_limits);
     RUN_TEST(test_main_pages_fit_without_scrolling);
-    RUN_TEST(test_every_orientation_can_be_chosen_directly);
     RUN_TEST(test_calibration_fixes_a_shifted_touch);
     RUN_TEST(test_display_test_shows_touch_position);
     RUN_TEST(test_system_info_opens_from_settings);
@@ -824,11 +920,23 @@ void runAll() {
     RUN_TEST(test_camera_shoots_and_saves);
     RUN_TEST(test_sound_meter_shows_level_and_history);
     RUN_TEST(test_sd_card_browses_and_zooms_photos);
-    RUN_TEST(test_screen_savers_fill_the_screen_until_touched);
-    RUN_TEST(test_app_can_close_while_a_screen_saver_runs);
     RUN_TEST(test_tetris_plays_and_remembers_the_best_score);
     RUN_TEST(test_minesweeper_reveals_and_flags);
     RUN_TEST(test_blackjack_plays_and_remembers_the_chips);
+}
+
+void chooseInSettings(const char* rotation) {
+    tapLabel("Impostazioni");
+    chooseRotation(rotation);
+    tapBack();
+}
+
+void runAll() {
+    runStyled();
+    RUN_TEST(test_every_orientation_can_be_chosen_directly);
+    RUN_TEST(test_style_is_chosen_from_settings);
+    RUN_TEST(test_screen_savers_fill_the_screen_until_touched);
+    RUN_TEST(test_app_can_close_while_a_screen_saver_runs);
 }
 
 int main() {
@@ -836,9 +944,17 @@ int main() {
     UNITY_BEGIN();
     runAll();
     // Di nuovo tutto, in orizzontale.
-    tapLabel("Impostazioni");
-    chooseRotation("Orizzontale");
-    tapBack();
+    chooseInSettings("Orizzontale");
     runAll();
+    for (size_t i = 1; i < ui::kStyleCount; ++i) {
+        ui::setStyle(static_cast<ui::Style>(i));
+        run(100);
+        std::printf("Stile %s\n", ui::skin().name);
+        runStyled();
+        chooseInSettings("Verticale");
+        runStyled();
+        RUN_TEST(test_style_is_chosen_from_settings);
+        chooseInSettings("Orizzontale");
+    }
     return UNITY_END();
 }

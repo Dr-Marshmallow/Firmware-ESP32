@@ -1,45 +1,36 @@
 #include "MinesweeperApp.h"
 
 #include <algorithm>
+#include <cstring>
 
-#include "UiFonts.h"
+#include "Draw.h"
+#include "GameLook.h"
+#include "Skin.h"
 #include "UiLayout.h"
 
 namespace {
 constexpr char kBestKey[] = "flowers-best";
-constexpr uint32_t kNumberColors[] = {0,        0x64B5F6, 0x81C784, 0xE57373, 0xBA68C8,
-                                      0xFFB74D, 0x4DD0E1, 0xF06292, 0xFFFFFF};
-
-void drawBox(lv_layer_t* layer, int x1, int y1, int x2, int y2, lv_color_t color,
-             int radius = 0) {
-    lv_draw_rect_dsc_t dsc;
-    lv_draw_rect_dsc_init(&dsc);
-    dsc.bg_color = color;
-    dsc.radius = radius;
-    const lv_area_t area = {x1, y1, x2, y2};
-    lv_draw_rect(layer, &dsc, &area);
-}
-
 void drawFlower(lv_layer_t* layer, int cx, int cy, int size) {
     constexpr int kPetals[][2] = {{0, -10}, {10, -3}, {6, 8}, {-6, 8}, {-10, -3}};
     const int petal = size * 11 / 100;
     for (const auto& at : kPetals) {
         const int x = cx + at[0] * size / 50;
         const int y = cy + at[1] * size / 50;
-        drawBox(layer, x - petal, y - petal, x + petal, y + petal, lv_color_hex(0xF8BBD0),
-                LV_RADIUS_CIRCLE);
+        ui::drawBox(layer, {x - petal, y - petal, x + petal, y + petal},
+                    lv_color_hex(gameLook().petals), LV_RADIUS_CIRCLE);
     }
     const int heart = size / 10;
-    drawBox(layer, cx - heart, cy - heart, cx + heart, cy + heart, lv_color_hex(0xFFD54F),
-            LV_RADIUS_CIRCLE);
+    ui::drawBox(layer, {cx - heart, cy - heart, cx + heart, cy + heart},
+                lv_color_hex(gameLook().heart), LV_RADIUS_CIRCLE);
 }
 
 void drawFlag(lv_layer_t* layer, int cx, int cy, int size) {
     const int half = size * 28 / 100;
-    drawBox(layer, cx - half / 2, cy - half, cx - half / 2 + 1, cy + half, lv_color_white());
+    ui::drawBox(layer, {cx - half / 2, cy - half, cx - half / 2 + 1, cy + half},
+            lv_color_hex(gameLook().pole));
     lv_draw_triangle_dsc_t dsc;
     lv_draw_triangle_dsc_init(&dsc);
-    dsc.color = lv_color_hex(0xFF5252);
+    dsc.color = lv_color_hex(gameLook().flag);
     dsc.p[0] = {static_cast<lv_value_precise_t>(cx - half / 2 + 2),
                 static_cast<lv_value_precise_t>(cy - half)};
     dsc.p[1] = {static_cast<lv_value_precise_t>(cx + half),
@@ -67,11 +58,13 @@ void MinesweeperApp::onStart(lv_obj_t* parent) {
         lv_obj_set_pos(button, x, y);
         lv_obj_set_size(button, width, landscape ? 44 : 34);
         lv_obj_set_style_pad_hor(button, 0, 0);
-        lv_obj_set_style_bg_color(button, lv_palette_darken(LV_PALETTE_BLUE_GREY, 3), 0);
-        lv_obj_set_style_bg_color(button, lv_palette_main(LV_PALETTE_BLUE), LV_STATE_CHECKED);
+        ui::skin().makeSecondary(button);
         lv_obj_add_event_cb(button, callback, LV_EVENT_CLICKED, this);
         lv_obj_t* label = lv_label_create(button);
         lv_label_set_text(label, text);
+        if (std::strcmp(text, LV_SYMBOL_REFRESH) == 0) {
+            lv_obj_set_style_text_font(label, ui::skin().fonts.smallIcon, 0);
+        }
         lv_obj_center(label);
         return button;
     };
@@ -148,6 +141,8 @@ void MinesweeperApp::draw(lv_event_t* event) const {
     lv_layer_t* layer = lv_event_get_layer(event);
     lv_area_t area;
     lv_obj_get_coords(field_, &area);
+    const GameLook& look = gameLook();
+    if (look.fieldLines) ui::drawBox(layer, area, lv_color_hex(look.fieldLines));
     for (int y = 0; y < Minesweeper::kRows; ++y) {
         for (int x = 0; x < Minesweeper::kColumns; ++x) {
             const int left = area.x1 + x * cell_;
@@ -156,9 +151,16 @@ void MinesweeperApp::draw(lv_event_t* event) const {
             const int cy = top + cell_ / 2;
             const bool open = game_.open(x, y);
             const bool showFlower = game_.finished() && game_.flower(x, y);
-            const uint32_t ground = open ? (game_.flower(x, y) ? 0xB71C1C : 0x263238)
-                                         : ((x + y) & 1 ? 0x388E3C : 0x43A047);
-            drawBox(layer, left, top, left + cell_ - 2, top + cell_ - 2, lv_color_hex(ground), 3);
+            const uint32_t closed = (x + y) & 1 ? look.grassOdd : look.grassEven;
+            const uint32_t ground =
+                open ? (game_.flower(x, y) ? look.trampled : look.ground) : closed;
+            const lv_area_t cell = {left, top, left + cell_ - 2, top + cell_ - 2};
+            ui::drawBox(layer, cell, lv_color_hex(ground), look.cellRadius);
+            if (!open && look.grassShade) {
+                const lv_color_t shade = lv_color_hex(look.grassShade);
+                ui::drawBox(layer, {cell.x1 + 1, cell.y2 - 1, cell.x2, cell.y2}, shade);
+                ui::drawBox(layer, {cell.x2 - 1, cell.y1 + 1, cell.x2, cell.y2}, shade);
+            }
             if (showFlower) {
                 drawFlower(layer, cx, cy, cell_);
             } else if (game_.flagged(x, y)) {
@@ -169,10 +171,10 @@ void MinesweeperApp::draw(lv_event_t* event) const {
                 const char text[] = {static_cast<char>('0' + count), '\0'};
                 dsc.text = text;
                 dsc.text_local = true;  // LVGL ne fa una copia: disegna più tardi.
-                dsc.font = &ui_font_20;
-                dsc.color = lv_color_hex(kNumberColors[count]);
+                dsc.font = ui::skin().fonts.title;
+                dsc.color = lv_color_hex(look.numbers[count - 1]);
                 dsc.align = LV_TEXT_ALIGN_CENTER;
-                const int half = lv_font_get_line_height(&ui_font_20) / 2;
+                const int half = lv_font_get_line_height(dsc.font) / 2;
                 const lv_area_t place = {left, cy - half, left + cell_ - 2, cy + half};
                 lv_draw_label(layer, &dsc, &place);
             }

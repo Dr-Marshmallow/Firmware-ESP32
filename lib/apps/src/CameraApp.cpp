@@ -7,7 +7,7 @@
 
 #include "PhotoDecoder.h"
 #include "PhotoStore.h"
-#include "UiFonts.h"
+#include "Skin.h"
 #include "UiLayout.h"
 
 namespace {
@@ -49,21 +49,18 @@ void CameraApp::onStart(lv_obj_t* parent) {
     lv_obj_set_style_text_align(status_, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_text(status_, "");
 
-    // Come nelle fotocamere: un cerchio bianco con un anello intorno.
-    shutter_ = lv_button_create(parent);
-    lv_obj_remove_style_all(shutter_);
-    lv_obj_set_size(shutter_, kShutterSize, kShutterSize);
-    lv_obj_set_style_radius(shutter_, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(shutter_, lv_color_white(), 0);
-    lv_obj_set_style_bg_opa(shutter_, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(shutter_, lv_palette_main(LV_PALETTE_RED), LV_STATE_PRESSED);
-    lv_obj_set_style_bg_opa(shutter_, LV_OPA_30, LV_STATE_DISABLED);
-    lv_obj_set_style_outline_width(shutter_, 3, 0);
-    lv_obj_set_style_outline_pad(shutter_, 3, 0);
-    lv_obj_set_style_outline_color(shutter_, lv_palette_main(LV_PALETTE_GREY), 0);
-    lv_obj_align(shutter_, landscape ? LV_ALIGN_RIGHT_MID : LV_ALIGN_BOTTOM_MID,
-                 landscape ? -(kShutterSpace - kShutterSize) / 2 : 0,
-                 landscape ? 0 : -(kShutterSpace - kShutterSize) / 2);
+    shutter_ = ui::skin().createShutter(parent);
+    if (ui::skin().wideShutter()) {
+        const int32_t gap = ui::skin().metrics.gap;
+        lv_obj_set_size(shutter_, landscape ? kShutterSpace - gap : lv_pct(100),
+                        landscape ? lv_pct(100) : kShutterSpace - gap);
+        lv_obj_align(shutter_, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+    } else {
+        lv_obj_set_size(shutter_, kShutterSize, kShutterSize);
+        lv_obj_align(shutter_, landscape ? LV_ALIGN_RIGHT_MID : LV_ALIGN_BOTTOM_MID,
+                     landscape ? -(kShutterSpace - kShutterSize) / 2 : 0,
+                     landscape ? 0 : -(kShutterSpace - kShutterSize) / 2);
+    }
     lv_obj_add_event_cb(
         shutter_,
         [](lv_event_t* event) {

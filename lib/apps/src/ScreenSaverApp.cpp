@@ -4,6 +4,7 @@
 
 #include "ChoiceList.h"
 #include "ScreenSaverRegistry.h"
+#include "Skin.h"
 
 namespace {
 constexpr uint32_t kFrameMs = 40;
@@ -12,12 +13,11 @@ constexpr uint32_t kFrameMs = 40;
 void ScreenSaverApp::onStart(lv_obj_t* parent) {
     ui::beginChoices(parent);
 
-    message_ = lv_label_create(parent);
-    lv_label_set_text(message_, "Scegli lo screen saver.\nPer uscire tocca lo schermo.");
-    lv_obj_set_width(message_, lv_pct(100));
+    message_ = ui::skin().createText(
+        parent, "Scegli lo screen saver.\nPer uscire tocca lo schermo.");
 
     for (size_t i = 0; i < kScreenSaverCount; ++i) {
-        ui::addChoice(parent, kScreenSavers[i].name, i, onChosen, this);
+        ui::addChoice(parent, kScreenSavers[i].name, i, i + 1 == kScreenSaverCount, onChosen, this);
     }
 
     // Copre tutto lo schermo, compresa la barra con il titolo.

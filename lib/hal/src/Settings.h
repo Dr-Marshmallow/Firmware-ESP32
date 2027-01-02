@@ -31,6 +31,12 @@ public:
     /// Ruota lo schermo di `quarterTurns` quarti di giro e salva la scelta.
     void setRotation(uint8_t quarterTurns);
 
+    /// Stile dell'interfaccia, secondo ui::Style.
+    uint8_t style() const { return style_; }
+
+    /// Salva lo stile scelto. Ad applicarlo è l'interfaccia.
+    void saveStyle(uint8_t style);
+
     /// Toglie la correzione del tocco, per calibrarlo sui punti originali.
     void suspendTouchCorrection() { hal_.setTouchCorrection({}); }
 
@@ -54,6 +60,7 @@ private:
     uint8_t brightness_ = kDefaultBrightness;
     uint8_t savedBrightness_ = kDefaultBrightness;
     uint8_t rotation_ = 0;
+    uint8_t style_ = 0;
     LedLight led_;
     LedLight savedLed_;
 };

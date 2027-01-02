@@ -2,10 +2,9 @@
 
 #include <lvgl.h>
 
-#include <array>
-
 #include "App.h"
 #include "AppContext.h"
+#include "Skin.h"
 #include "Trackpad.h"
 
 /**
@@ -14,7 +13,8 @@
  */
 class PcDeckApp : public App {
 public:
-    explicit PcDeckApp(AppContext& context) : hal_(context.hal), pc_(context.pc), trackpad_(context.pc) {}
+    explicit PcDeckApp(AppContext& context)
+        : hal_(context.hal), pc_(context.pc), trackpad_(context.pc) {}
 
     void onStart(lv_obj_t* parent) override;
     void onTick(uint32_t nowMs) override;
@@ -23,9 +23,7 @@ public:
 private:
     /// Cursore che invia al PC il valore scelto, senza inviarne troppi al secondo.
     struct Slider {
-        lv_obj_t* label = nullptr;
-        lv_obj_t* slider = nullptr;
-        const char* name = "";
+        ui::Slider view;
         bool (PcLink::*send)(int) = nullptr;
         bool touched = false;      ///< Appena mosso: i valori del PC sono ancora vecchi.
         uint32_t touchedMs = 0;
@@ -33,25 +31,14 @@ private:
         uint32_t sentMs = 0;
     };
 
-    /// Barra con nome e valore, ed eventuale nota sotto.
-    struct Meter {
-        lv_obj_t* value = nullptr;
-        lv_obj_t* bar = nullptr;
-        lv_obj_t* note = nullptr;
-    };
-
     void buildMonitor(lv_obj_t* page);
     void buildMedia(lv_obj_t* page);
     void buildTrackpad(lv_obj_t* page);
     void rebuildApps();
 
-    void createSlider(Slider& slider, lv_obj_t* parent, const char* name,
-                      bool (PcLink::*send)(int));
-    void updateSlider(Slider& slider, int value, uint32_t nowMs);
-    void showSlider(const Slider& slider, int value);
-
-    static Meter createMeter(lv_obj_t* parent, const char* name, bool withNote);
-    static void showMeter(const Meter& meter, int value, int temperature = kUnknown);
+    void createSlider(Slider& slider, lv_obj_t* parent, const char* name, const char* symbol,
+                      int min, bool (PcLink::*send)(int));
+    static void updateSlider(Slider& slider, int value, uint32_t nowMs);
 
     void showState(uint32_t nowMs);
     void showPadHint();
@@ -75,19 +62,20 @@ private:
     Slider volume_;
     Slider brightness_;
     lv_obj_t* muteIcon_ = nullptr;
-    Meter cpu_;
-    Meter gpu_;
-    Meter ram_;
+    ui::Meter cpu_;
+    ui::Meter gpu_;
+    ui::Meter ram_;
 
     lv_obj_t* appsPage_ = nullptr;
 
     lv_obj_t* claudeTitle_ = nullptr;  ///< Mostra anche l'ultimo errore di lettura.
-    Meter session_;
-    Meter week_;
+    lv_color_t claudeTitleColor_{};
+    ui::Meter session_;
+    ui::Meter week_;
 
     Trackpad trackpad_;
-    lv_obj_t* padHint_ = nullptr;
-    const char* padText_ = nullptr;
+    lv_obj_t* pad_ = nullptr;
+    const ui::Hint* shownHints_ = nullptr;
 
     uint32_t stateRevision_ = 0;
     uint32_t appsRevision_ = 0;

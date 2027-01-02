@@ -5,6 +5,17 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+Si aggiorna solo la scheda: il programma per Windows non cambia.
+
+### Aggiunto
+
+- **Stile**: in **Impostazioni > Stile** si sceglie l'aspetto dell'interfaccia tra Classica, Mosaico,
+  Cruscotto, Metropolitana e Tascabile. La scelta resta memorizzata.
+
+### Modificato
+
+- Nelle Impostazioni gli strumenti sono disposti in due colonne, per far posto a **Stile**.
+
 ## [0.7.0] - 2027-01-02
 
 Si aggiorna solo la scheda: il programma per Windows non cambia.

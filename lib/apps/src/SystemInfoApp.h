@@ -19,6 +19,7 @@ private:
     void refresh();
 
     Hal& hal_;
-    lv_obj_t* label_ = nullptr;
+    static constexpr size_t kFacts = 8;
+    lv_obj_t* facts_[kFacts]{};
     uint32_t lastRefreshMs_ = 0;
 };

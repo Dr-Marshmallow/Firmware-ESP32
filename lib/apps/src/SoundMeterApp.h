@@ -6,6 +6,7 @@
 
 #include "App.h"
 #include "AppContext.h"
+#include "Skin.h"
 #include "SoundMeter.h"
 
 /**
@@ -22,18 +23,14 @@ public:
     void onStop() override;
 
 private:
-    void createChart(lv_obj_t* parent, int32_t width, int32_t height);
+    void addAxes();
+    void drawPlot(lv_layer_t* layer) const;
     void showLevel();
     void showHistory();
 
     Hal& hal_;
     std::unique_ptr<SoundMeter> meter_;
-    lv_obj_t* level_ = nullptr;
-    lv_obj_t* unit_ = nullptr;
-    lv_obj_t* description_ = nullptr;
-    lv_obj_t* summary_ = nullptr;
-    lv_obj_t* chart_ = nullptr;
-    lv_chart_series_t* series_ = nullptr;
+    ui::SoundView view_;
     uint32_t currentRevision_ = 0;
     uint32_t historyRevision_ = 0;
 };

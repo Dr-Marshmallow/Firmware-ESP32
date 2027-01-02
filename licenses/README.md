@@ -8,9 +8,14 @@ licenza, il cui testo è in questa cartella.
 | Componente | Dove | Licenza |
 |---|---|---|
 | [Montserrat](https://github.com/JulietaUla/Montserrat) | `lib/ui/src/fonts`, lettere accentate convertite per LVGL | [SIL OFL 1.1](Montserrat.txt) |
+| [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) | `lib/ui/src/fonts`, stile Mosaico | [SIL OFL 1.1](BricolageGrotesque.txt) |
+| [Saira Semi Condensed](https://github.com/Omnibus-Type/Saira) | `lib/ui/src/fonts`, stile Cruscotto | [SIL OFL 1.1](SairaSemiCondensed.txt) |
+| [Overpass](https://github.com/RedHatOfficial/Overpass) | `lib/ui/src/fonts`, stile Metropolitana | [SIL OFL 1.1](Overpass.txt) |
+| [Jersey 10 e 15](https://github.com/scfried/soft-type-jersey) | `lib/ui/src/fonts`, stile Tascabile | [SIL OFL 1.1](Jersey.txt) |
 | [TFT_eSPI](https://github.com/Bodmer/TFT_eSPI) | `src/board/Display.cpp`, sequenza di avvio del display | [BSD](TFT_eSPI.txt) |
 
-Immagini, icone del programma e grafica degli screen saver sono generate dagli script in `tools`. Le foto in `test/data` sono disegnate per i test.
+Immagini, icone e grafica degli screen saver sono generate dagli script in `tools`. I font degli stili sono ridotti ai
+caratteri usati e convertiti per LVGL. Le foto in `test/data` sono disegnate per i test.
 
 ## Nel firmware compilato
 

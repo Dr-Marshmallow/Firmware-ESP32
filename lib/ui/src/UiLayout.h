@@ -6,10 +6,16 @@
 namespace ui {
 constexpr int32_t kPadding = 10;
 
+inline int32_t screenWidth() {
+    return lv_display_get_horizontal_resolution(lv_display_get_default());
+}
+
+inline int32_t screenHeight() {
+    return lv_display_get_vertical_resolution(lv_display_get_default());
+}
+
 inline bool isLandscape() {
-    lv_display_t* display = lv_display_get_default();
-    return lv_display_get_horizontal_resolution(display) >
-           lv_display_get_vertical_resolution(display);
+    return screenWidth() > screenHeight();
 }
 
 /// Spazio tra i pulsanti di una griglia e dai bordi: in orizzontale è minore, così nelle
@@ -23,7 +29,6 @@ inline int32_t gridColumns() { return isLandscape() ? 3 : 2; }
 /// tre in orizzontale.
 inline int32_t gridItemWidth() {
     const int32_t columns = gridColumns();
-    const int32_t width = lv_display_get_horizontal_resolution(lv_display_get_default());
-    return (width - (columns + 1) * gridGap()) / columns;
+    return (screenWidth() - (columns + 1) * gridGap()) / columns;
 }
 }  // namespace ui

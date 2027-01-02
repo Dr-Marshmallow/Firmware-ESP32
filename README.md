@@ -11,11 +11,24 @@ richiede solo una classe e una riga nel registro.
 | **PC Deck** | Uso di CPU, GPU e RAM, temperature e limiti di Claude; volume, luminosità e riproduzione multimediale; avvio di applicazioni; trackpad |
 | **Screen saver** | Acquario tropicale, caminetto e Game of Life a tutto schermo |
 | **Giochi** | Tetris, Prato fiorito e Blackjack |
-| **Impostazioni** | Luminosità e orientamento del display della scheda, calibrazione del tocco, test dello schermo, versione del firmware, memoria e batteria |
+| **Impostazioni** | Stile dell'interfaccia, luminosità e orientamento del display della scheda, calibrazione del tocco, test dello schermo, versione del firmware, memoria e batteria |
 | **LED** | Colore e intensità del LED RGB della scheda |
 | **SD card** | Foto della scheda SD, da sfogliare e ingrandire con il tocco |
 | **Fotocamera** | Scatta foto con la webcam del PC e le salva nella scheda SD |
 | **Fonometro** | Decibel misurati dal microfono della scheda e andamento degli ultimi 3 minuti |
+
+### Cambiare stile
+
+In **Impostazioni > Stile** scegli l'aspetto dell'interfaccia. Cambia subito, resta memorizzato e vale
+per tutte le sezioni, in verticale e in orizzontale. Gli screen saver sono uguali in ogni stile.
+
+| Stile | Aspetto |
+|---|---|
+| **Classica** | Fondo scuro e pulsanti blu: quello iniziale |
+| **Mosaico** | Riquadri colorati da bordo a bordo |
+| **Cruscotto** | Manopole, lancette e cursori da strumento |
+| **Metropolitana** | Linee e fermate su fondo chiaro, un colore per sezione |
+| **Tascabile** | Quattro toni di verde e caratteri a pixel, da console portatile |
 
 ### Girare lo schermo
 
@@ -111,33 +124,20 @@ Gestione attività.
 
 ## Schermate
 
-Le immagini sono disegnate dal codice del firmware durante i test sul PC, con dati di esempio.
+Le immagini sono disegnate dal codice del firmware durante i test sul PC, con dati di esempio. Da
+sinistra a destra: Classica, Mosaico, Cruscotto, Metropolitana e Tascabile.
 
-| Schermata principale | PC Deck: monitor | PC Deck: media | PC Deck: avvio di app | PC Deck: trackpad |
-|:---:|:---:|:---:|:---:|:---:|
-| <img src="docs/images/schermata-principale.png" width="180" alt="Icone delle applicazioni installate"> | <img src="docs/images/pc-deck-monitor.png" width="180" alt="Uso e temperature del PC e, in un blocco separato, limiti di Claude con gli orari di reset"> | <img src="docs/images/pc-deck-media.png" width="180" alt="Cursori larghi quanto lo schermo, muto e riproduzione"> | <img src="docs/images/pc-deck-app.png" width="180" alt="Pulsanti che avviano le applicazioni del PC"> | <img src="docs/images/pc-deck-trackpad.png" width="180" alt="Area da toccare con un promemoria dei gesti"> |
+**Schermata principale**
 
-| Acquario | Caminetto | Game of Life |
-|:---:|:---:|:---:|
-| <img src="docs/images/acquario.png" width="180" alt="Pesci tropicali in una barriera corallina"> | <img src="docs/images/caminetto.png" width="180" alt="Fuoco acceso in un camino di mattoni"> | <img src="docs/images/game-of-life.png" width="180" alt="Cellule del Game of Life"> |
+![Icone delle applicazioni nei cinque stili](docs/images/schermata-principale.png)
 
-| Tetris | Prato fiorito | Blackjack |
-|:---:|:---:|:---:|
-| <img src="docs/images/tetris.png" width="180" alt="Campo di gioco, punteggio e pulsanti"> | <img src="docs/images/prato-fiorito.png" width="180" alt="Prato con numeri e una bandierina"> | <img src="docs/images/blackjack.png" width="180" alt="Carte del banco e del giocatore"> |
+**PC Deck**
 
-| SD card | SD card: foto ingrandita | Fotocamera | Fonometro |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/images/sd-card.png" width="180" alt="Foto intera con posizione e nome"> | <img src="docs/images/sd-card-ingrandita.png" width="180" alt="Dettaglio della stessa foto"> | <img src="docs/images/fotocamera.png" width="180" alt="Anteprima, esito dell'ultimo scatto e pulsante rotondo"> | <img src="docs/images/fonometro.png" width="180" alt="Decibel attuali, grafico degli ultimi tre minuti, minimo e massimo"> |
+![Uso e temperature del PC e limiti di Claude nei cinque stili](docs/images/pc-deck.png)
 
-| LED | Impostazioni | Test schermo | Sistema |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/images/led.png" width="180" alt="Anteprima, accensione e cursori per colore, saturazione e intensità"> | <img src="docs/images/impostazioni.png" width="180" alt="Luminosità, quattro orientamenti, strumenti separati in fondo"> | <img src="docs/images/test-schermo.png" width="180" alt="Colori e angoli da toccare"> | <img src="docs/images/sistema.png" width="180" alt="Versione, memoria e batteria"> |
+**Impostazioni**
 
-In orizzontale le schermate si adattano alla larghezza:
-
-| Schermata principale | PC Deck | Acquario | Caminetto |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/images/schermata-principale-orizzontale.png" width="210" alt="Icone su tre colonne"> | <img src="docs/images/pc-deck-media-orizzontale.png" width="210" alt="Una riga per volume, una per luminosità e una per la riproduzione"> | <img src="docs/images/acquario-orizzontale.png" width="210" alt="Barriera corallina a tutta larghezza"> | <img src="docs/images/caminetto-orizzontale.png" width="210" alt="Camino a tutta larghezza"> |
+![Luminosità, orientamento e strumenti nei cinque stili](docs/images/impostazioni.png)
 
 ## Giochi
 
@@ -206,7 +206,7 @@ src/               avvio e driver della scheda (display, touch, USB, unità di i
 lib/app_core/      ciclo di vita delle applicazioni
 lib/apps/          applicazioni e loro registro
 lib/games/         regole dei giochi, senza grafica
-lib/ui/            schermata principale, cornice comune e font
+lib/ui/            stili, schermata principale, cornice comune e font
 lib/screensavers/  screen saver e loro grafica
 lib/photos/        ricerca, lettura, ingrandimento e salvataggio delle foto
 lib/sound/         calcolo dei decibel e storia del fonometro
@@ -237,7 +237,8 @@ Guide:
   mostrate dal firmware in **Impostazioni > Sistema**.
 - Password e chiavi non vanno mai nel repository.
 
-I font in `lib/ui/src/fonts` si rigenerano con `lv_font_conv`: il comando è in testa a ogni file.
+I font in `lib/ui/src/fonts` si rigenerano con [`tools/ui_fonts.py`](tools/ui_fonts.py); per
+`ui_font_*` il comando è in testa al file.
 Le immagini di questo README si aggiornano con [`tools/readme_images.py`](tools/readme_images.py).
 
 ### Pubblicare una versione

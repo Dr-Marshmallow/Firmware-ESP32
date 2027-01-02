@@ -2,7 +2,9 @@
 
 #include <algorithm>
 
-#include "UiFonts.h"
+#include "Draw.h"
+#include "GameLook.h"
+#include "Skin.h"
 #include "UiLayout.h"
 
 namespace {
@@ -19,16 +21,8 @@ lv_point_precise_t point(int x, int y) {
     return {static_cast<lv_value_precise_t>(x), static_cast<lv_value_precise_t>(y)};
 }
 
-void drawBox(lv_layer_t* layer, const lv_area_t& area, lv_color_t color, int radius) {
-    lv_draw_rect_dsc_t dsc;
-    lv_draw_rect_dsc_init(&dsc);
-    dsc.bg_color = color;
-    dsc.radius = radius;
-    lv_draw_rect(layer, &dsc, &area);
-}
-
 void drawCircle(lv_layer_t* layer, int x, int y, int radius, lv_color_t color) {
-    drawBox(layer, {x - radius, y - radius, x + radius, y + radius}, color, LV_RADIUS_CIRCLE);
+    ui::drawBox(layer, {x - radius, y - radius, x + radius, y + radius}, color, LV_RADIUS_CIRCLE);
 }
 
 void drawTriangle(lv_layer_t* layer, lv_point_precise_t a, lv_point_precise_t b,
@@ -42,19 +36,26 @@ void drawTriangle(lv_layer_t* layer, lv_point_precise_t a, lv_point_precise_t b,
     lv_draw_triangle(layer, &dsc);
 }
 
-/// Seme largo circa 20 pixel: i font della scheda non lo comprendono.
-void drawSuit(lv_layer_t* layer, int x, int y, Card::Suit suit, lv_color_t color) {
+/// Seme largo circa 20 pixel: i font della scheda non lo comprendono. Con `inset` è più piccolo
+/// di altrettanti pixel per lato.
+void drawSuit(lv_layer_t* layer, int x, int y, Card::Suit suit, lv_color_t color, int inset = 0) {
     switch (suit) {
         case Card::Hearts:
-            drawCircle(layer, x - 5, y - 4, 5, color);
-            drawCircle(layer, x + 5, y - 4, 5, color);
-            drawTriangle(layer, point(x - 10, y - 1), point(x + 10, y - 1), point(x, y + 10),
+            drawCircle(layer, x - 5, y - 4, 5 - inset, color);
+            drawCircle(layer, x + 5, y - 4, 5 - inset, color);
+            drawTriangle(layer, point(x - 10 + 2 * inset, y - 1), point(x + 10 - 2 * inset, y - 1),
+                         point(x, y + 10 - 3 * inset / 2), color);
+            if (inset) ui::drawBox(layer, {x - 4, y - 3, x + 4, y - 1}, color);
+            break;
+        case Card::Diamonds: {
+            const int half = 8 - 3 * inset / 2;
+            const int height = 11 - 2 * inset;
+            drawTriangle(layer, point(x - half, y), point(x + half, y), point(x, y - height),
+                         color);
+            drawTriangle(layer, point(x - half, y), point(x + half, y), point(x, y + height),
                          color);
             break;
-        case Card::Diamonds:
-            drawTriangle(layer, point(x - 8, y), point(x + 8, y), point(x, y - 11), color);
-            drawTriangle(layer, point(x - 8, y), point(x + 8, y), point(x, y + 11), color);
-            break;
+        }
         case Card::Spades:
             drawCircle(layer, x - 5, y + 3, 5, color);
             drawCircle(layer, x + 5, y + 3, 5, color);
@@ -72,31 +73,44 @@ void drawSuit(lv_layer_t* layer, int x, int y, Card::Suit suit, lv_color_t color
     }
 }
 
+/// Fondo di una carta, con il suo bordo.
+void drawCardShape(lv_layer_t* layer, int x, int y, uint32_t border, int32_t width,
+                   uint32_t color) {
+    const GameLook& look = gameLook();
+    const lv_area_t area = {x, y, x + kCardWidth - 1, y + kCardHeight - 1};
+    ui::drawBox(layer, area, lv_color_hex(border), look.cardRadius);
+    ui::drawBox(layer, {area.x1 + width, area.y1 + width, area.x2 - width, area.y2 - width},
+                lv_color_hex(color), std::max<int32_t>(look.cardRadius - width, 0));
+}
+
 void drawCard(lv_layer_t* layer, int x, int y, const Card& card) {
     static const char* const kRanks[] = {"",  "A", "2", "3",  "4", "5", "6",
                                          "7", "8", "9", "10", "J", "Q", "K"};
-    const lv_area_t area = {x, y, x + kCardWidth - 1, y + kCardHeight - 1};
     // Il bordo scuro separa le carte quando si sovrappongono.
-    drawBox(layer, area, lv_color_hex(0x37474F), 5);
-    drawBox(layer, {area.x1 + 1, area.y1 + 1, area.x2 - 1, area.y2 - 1}, lv_color_hex(0xFAFAFA),
-            4);
+    const GameLook& look = gameLook();
+    drawCardShape(layer, x, y, look.cardBorder, look.cardBorderWidth, look.card);
     const bool red = card.suit == Card::Hearts || card.suit == Card::Diamonds;
-    const lv_color_t color = lv_color_hex(red ? 0xD32F2F : 0x212121);
+    const lv_color_t color = lv_color_hex(red ? look.red : look.black);
     lv_draw_label_dsc_t dsc;
     lv_draw_label_dsc_init(&dsc);
     dsc.text = kRanks[card.rank];
-    dsc.font = &ui_font_14;
+    dsc.font = ui::skin().fonts.text;
     dsc.color = color;
-    const lv_area_t place = {x + 4, y + 3, x + kCardWidth - 2, y + 20};
+    const lv_area_t place = {x + 5, y + 3, x + kCardWidth - 2, y + 22};
     lv_draw_label(layer, &dsc, &place);
-    drawSuit(layer, x + kCardWidth / 2 + 4, y + kCardHeight / 2 + 9, card.suit, color);
+    const int suitX = x + kCardWidth / 2 + 4;
+    const int suitY = y + kCardHeight / 2 + 9;
+    drawSuit(layer, suitX, suitY, card.suit, color);
+    if (red && look.hollowRed) {
+        drawSuit(layer, suitX, suitY, card.suit, lv_color_hex(look.card), 2);
+    }
 }
 
 void drawCardBack(lv_layer_t* layer, int x, int y) {
-    const lv_area_t area = {x, y, x + kCardWidth - 1, y + kCardHeight - 1};
-    drawBox(layer, area, lv_color_hex(0xFAFAFA), 5);
-    drawBox(layer, {area.x1 + 3, area.y1 + 3, area.x2 - 3, area.y2 - 3}, lv_color_hex(0x1565C0),
-            3);
+    const GameLook& look = gameLook();
+    drawCardShape(layer, x, y, look.cardBorder, look.cardBorderWidth, look.backBorder);
+    ui::drawBox(layer, {x + 3, y + 3, x + kCardWidth - 4, y + kCardHeight - 4},
+                lv_color_hex(look.back), std::max<int32_t>(look.cardRadius - 2, 0));
 }
 
 void drawHand(lv_layer_t* layer, int x, int y, int width, const Hand& hand, bool hideSecond) {
@@ -151,8 +165,8 @@ void BlackjackApp::onStart(lv_obj_t* parent) {
     };
     dealerLabel_ = addLabel(0);
     message_ = addLabel(landscape ? 77 : 86);
-    lv_obj_set_style_text_font(message_, &ui_font_20, 0);
-    lv_obj_set_style_text_color(message_, lv_palette_main(LV_PALETTE_AMBER), 0);
+    lv_obj_set_style_text_font(message_, ui::skin().fonts.title, 0);
+    lv_obj_set_style_text_color(message_, ui::skin().colors.highlight, 0);
     playerLabel_ = addLabel(playerY() - 19);
     chipsLabel_ = addLabel(playerY() + kCardHeight + (landscape ? 4 : 8));
 

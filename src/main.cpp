@@ -7,6 +7,7 @@
 #include "PcLink.h"
 #include "Settings.h"
 #include "Shell.h"
+#include "Skin.h"
 #include "board/DeviceHal.h"
 #include "board/Display.h"
 #include "board/InstallerDrive.h"
@@ -49,6 +50,7 @@ void setup() {
     if (!lvglPortBegin(display)) halt("memoria insufficiente per il display");
 
     settings.begin();
+    ui::setStyle(ui::styleFromInt(settings.style()));
     shell.begin(
         kApps, kAppCount, [](size_t index) { apps.open(index); }, [] { apps.back(); },
         [] { apps.restart(); });

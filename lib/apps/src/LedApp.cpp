@@ -1,40 +1,37 @@
 #include "LedApp.h"
 
+#include "Draw.h"
+#include "Skin.h"
 #include "UiLayout.h"
 
 namespace {
+constexpr int32_t kTopHeight = 40;
+
 lv_color_t toLvgl(const Rgb& color) { return lv_color_make(color.red, color.green, color.blue); }
 
 lv_obj_t* createRow(lv_obj_t* parent, lv_flex_flow_t flow, int32_t gap) {
-    lv_obj_t* row = lv_obj_create(parent);
-    lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(row, flow);
+    lv_obj_t* row = ui::createFlow(parent, flow, lv_pct(100), LV_SIZE_CONTENT, gap);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_gap(row, gap, 0);
     return row;
 }
 }  // namespace
 
 void LedApp::onStart(lv_obj_t* parent) {
     const LedLight& light = settings_.led();
+    ui::Skin& skin = ui::skin();
+    const int32_t gap = skin.metrics.gap;
     lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(parent, 10, 0);
+    lv_obj_set_style_pad_row(parent, gap, 0);
 
-    lv_obj_t* top = createRow(parent, LV_FLEX_FLOW_ROW, 10);
-    swatch_ = lv_obj_create(top);
-    lv_obj_remove_style_all(swatch_);
+    lv_obj_t* top = createRow(parent, LV_FLEX_FLOW_ROW, gap);
+    swatch_ = ui::createPlain(top, 0, kTopHeight);
     lv_obj_set_flex_grow(swatch_, 1);
-    lv_obj_set_height(swatch_, 40);
-    lv_obj_set_style_radius(swatch_, 8, 0);
     lv_obj_set_style_bg_opa(swatch_, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(swatch_, 1, 0);
-    lv_obj_set_style_border_color(swatch_, lv_palette_main(LV_PALETTE_GREY), 0);
+    skin.styleSwatch(swatch_);
 
     power_ = lv_button_create(top);
-    lv_obj_set_size(power_, 110, 40);
-    lv_obj_set_style_bg_color(power_, lv_palette_darken(LV_PALETTE_BLUE_GREY, 3), 0);
-    lv_obj_set_style_bg_color(power_, lv_palette_main(LV_PALETTE_BLUE), LV_STATE_CHECKED);
+    lv_obj_set_size(power_, 110, kTopHeight);
+    skin.makeSecondary(power_);
     lv_obj_add_event_cb(power_, onPowerClicked, LV_EVENT_CLICKED, this);
     lv_obj_center(lv_label_create(power_));
 
@@ -72,10 +69,10 @@ lv_obj_t* LedApp::createSlider(lv_obj_t* parent, const char* name, int32_t min, 
     lv_obj_t* label = lv_label_create(row);
     lv_label_set_text(label, name);
     lv_obj_set_width(label, landscape ? 112 : lv_pct(100));
+    // Senza margini ai bordi della pagina, il testo ha comunque il suo.
+    if (ui::skin().metrics.padding == 0) lv_obj_set_style_pad_left(label, 9, 0);
 
-    constexpr int32_t kHeight = 36;
     lv_obj_t* slider = lv_slider_create(row);
-    lv_obj_set_height(slider, kHeight);
     if (landscape) {
         lv_obj_set_flex_grow(slider, 1);
     } else {
@@ -83,22 +80,10 @@ lv_obj_t* LedApp::createSlider(lv_obj_t* parent, const char* name, int32_t min, 
     }
     lv_slider_set_range(slider, min, max);
     lv_slider_set_value(slider, value, LV_ANIM_OFF);
-    // Il cursore è un anello che resta dentro la barra anche agli estremi.
-    lv_obj_set_style_radius(slider, kHeight / 2, 0);
     lv_obj_set_style_bg_opa(slider, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_grad_dir(slider, LV_GRAD_DIR_HOR, 0);
-    lv_obj_set_style_border_width(slider, 1, 0);
-    lv_obj_set_style_border_color(slider, lv_palette_main(LV_PALETTE_GREY), 0);
-    lv_obj_set_style_pad_hor(slider, kHeight / 2, 0);
     lv_obj_set_style_bg_opa(slider, LV_OPA_TRANSP, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_opa(slider, LV_OPA_TRANSP, LV_PART_KNOB);
-    lv_obj_set_style_pad_all(slider, -2, LV_PART_KNOB);
-    lv_obj_set_style_border_width(slider, 4, LV_PART_KNOB);
-    lv_obj_set_style_border_color(slider, lv_color_white(), LV_PART_KNOB);
-    lv_obj_set_style_border_opa(slider, LV_OPA_COVER, LV_PART_KNOB);
-    lv_obj_set_style_outline_width(slider, 1, LV_PART_KNOB);
-    lv_obj_set_style_outline_color(slider, lv_color_black(), LV_PART_KNOB);
-    lv_obj_set_style_outline_opa(slider, LV_OPA_COVER, LV_PART_KNOB);
+    ui::skin().styleColorSlider(slider);
     lv_obj_add_event_cb(slider, onSliderChanged, LV_EVENT_VALUE_CHANGED, this);
     return slider;
 }
@@ -111,6 +96,9 @@ void LedApp::show() {
     lv_obj_set_style_bg_grad_color(saturation_, toLvgl(pure.color()), 0);
     lv_obj_set_style_bg_grad_color(intensity_, color, 0);
     lv_label_set_text_fmt(intensityLabel_, "Intensità: %d%%", light.intensity);
+    for (lv_obj_t* slider : {hue_, saturation_, intensity_}) {
+        lv_obj_set_style_bg_color(slider, color, LV_PART_KNOB);
+    }
     lv_obj_set_style_bg_color(swatch_, light.on ? color : lv_color_black(), 0);
     lv_obj_set_state(power_, LV_STATE_CHECKED, light.on);
     lv_label_set_text(lv_obj_get_child(power_, 0), light.on ? "Spegni" : "Accendi");

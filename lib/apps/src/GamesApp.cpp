@@ -4,7 +4,7 @@
 
 #include "ChoiceList.h"
 #include "GameRegistry.h"
-#include "UiLayout.h"
+#include "Skin.h"
 
 void GamesApp::onStart(lv_obj_t* parent) {
     parent_ = parent;
@@ -35,10 +35,10 @@ bool GamesApp::onBack() {
 }
 
 void GamesApp::showList() {
-    lv_obj_set_style_pad_all(parent_, ui::kPadding, 0);
+    lv_obj_set_style_pad_all(parent_, ui::skin().metrics.padding, 0);
     ui::beginChoices(parent_);
     for (size_t i = 0; i < kGameCount; ++i) {
-        ui::addChoice(parent_, kGames[i].name, i, onChosen, this);
+        ui::addChoice(parent_, kGames[i].name, i, i + 1 == kGameCount, onChosen, this);
     }
 }
 

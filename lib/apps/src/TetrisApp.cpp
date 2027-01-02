@@ -3,7 +3,8 @@
 #include <algorithm>
 #include <new>
 
-#include "UiFonts.h"
+#include "GameLook.h"
+#include "Skin.h"
 #include "UiLayout.h"
 
 namespace {
@@ -11,23 +12,12 @@ constexpr char kBestKey[] = "tetris-best";
 constexpr uint32_t kRepeatDelayMs = 200;
 constexpr uint32_t kRepeatMs = 55;
 
-constexpr uint16_t rgb(int r, int g, int b) {
-    return static_cast<uint16_t>((r >> 3) << 11 | (g >> 2) << 5 | b >> 3);
-}
+uint16_t toPixel(uint32_t color) { return lv_color_to_u16(lv_color_hex(color)); }
 
-struct Colors {
-    uint16_t light, face, dark;
-};
-constexpr Colors shades(int r, int g, int b) {
-    return {rgb(r + (255 - r) / 2, g + (255 - g) / 2, b + (255 - b) / 2), rgb(r, g, b),
-            rgb(r / 2, g / 2, b / 2)};
+/// Schiarisce o scurisce a metà.
+uint32_t halfway(uint32_t color, uint32_t target) {
+    return ((color & 0xFEFEFE) >> 1) + ((target & 0xFEFEFE) >> 1);
 }
-/// Nell'ordine di Tetris::Piece; la prima è lo sfondo.
-constexpr Colors kColors[] = {
-    {rgb(28, 34, 42), rgb(12, 16, 22), rgb(28, 34, 42)},
-    shades(0, 188, 212),  shades(253, 203, 30), shades(156, 60, 190), shades(76, 175, 80),
-    shades(229, 57, 53),  shades(48, 98, 226),  shades(251, 130, 10),
-};
 }  // namespace
 
 // --- Riquadri ----------------------------------------------------------------------------
@@ -47,16 +37,27 @@ bool TetrisApp::Grid::create(lv_obj_t* parent, int wantedColumns, int wantedRows
 
 void TetrisApp::Grid::fill(int x, int y, Tetris::Piece piece) {
     if (x < 0 || x >= columns || y < 0 || y >= rows) return;
-    const Colors& colors = kColors[piece];
+    const GameLook& look = gameLook();
+    const bool empty = piece == Tetris::None;
+    const GameLook::Cell shape = empty ? GameLook::Cell{look.board, look.board}
+                                       : look.pieces[piece - 1];
+    const bool raised = look.shaded && !empty;
+    const uint16_t edge = toPixel(shape.edge);
+    const uint16_t inside = toPixel(shape.inside);
+    const uint16_t light = toPixel(halfway(shape.edge, 0xFFFFFF));
+    const uint16_t dark = toPixel(raised ? halfway(shape.edge, 0) : look.grid);
     const int stride = columns * cell;
     uint16_t* corner = pixels.get() + y * cell * stride + x * cell;
+    const int last = cell - 2;
     for (int row = 0; row < cell; ++row) {
         for (int column = 0; column < cell; ++column) {
-            uint16_t color = colors.face;
-            if (row == cell - 1 || column == cell - 1) {
-                color = colors.dark;
-            } else if (piece != Tetris::None && (row == 0 || column == 0)) {
-                color = colors.light;
+            uint16_t color = inside;
+            if (row > last || column > last) {
+                color = dark;
+            } else if (raised && (row == 0 || column == 0)) {
+                color = light;
+            } else if (row < 2 || column < 2 || row > last - 2 || column > last - 2) {
+                color = edge;
             }
             corner[row * stride + column] = color;
         }
@@ -64,13 +65,16 @@ void TetrisApp::Grid::fill(int x, int y, Tetris::Piece piece) {
 }
 
 void TetrisApp::Grid::outline(int x, int y, Tetris::Piece piece) {
-    if (y < 0) return;
+    if (y < 0 || piece == Tetris::None) return;
+    const GameLook& look = gameLook();
+    const uint32_t edge = look.pieces[piece - 1].edge;
+    const uint16_t color = toPixel(look.shaded ? halfway(edge, 0) : edge);
     const int stride = columns * cell;
     uint16_t* corner = pixels.get() + y * cell * stride + x * cell;
     const int last = cell - 2;
     for (int i = 0; i <= last; ++i) {
         for (const int at : {i, last * stride + i, i * stride, i * stride + last}) {
-            corner[at] = kColors[piece].dark;
+            corner[at] = color;
         }
     }
 }
@@ -96,6 +100,8 @@ void TetrisApp::onStart(lv_obj_t* parent) {
     // In verticale i comandi stanno in basso; in orizzontale ai due lati, sotto i pollici.
     const bool landscape = ui::isLandscape();
     const int cell = landscape ? 10 : 11;
+    ui::Skin& skin = ui::skin();
+    const int boardY = landscape || gameLook().shaded ? 0 : 3;
     const int boardX = landscape ? 110 : 8;
     const int panelX = landscape ? 6 : 130;
     const int nextX = landscape ? 220 : panelX;
@@ -108,20 +114,25 @@ void TetrisApp::onStart(lv_obj_t* parent) {
         lv_label_set_text(caption, "Memoria\ninsufficiente");
         return;
     }
-    lv_obj_set_pos(board_.canvas, boardX, 0);
+    lv_obj_set_pos(board_.canvas, boardX, boardY);
+    if (!gameLook().shaded) {
+        lv_obj_set_style_outline_width(board_.canvas, 1, 0);
+        lv_obj_set_style_outline_color(board_.canvas, skin.colors.line, 0);
+    }
     lv_obj_set_pos(next_.canvas, nextX, nextY);
 
     score_ = addPanelLabel(parent, panelX, 0);
-    lv_obj_set_style_text_font(score_, &ui_font_20, 0);
+    lv_obj_set_style_text_font(score_, skin.fonts.title, 0);
     stats_ = addPanelLabel(parent, panelX, 26);
 
     lv_obj_t* pause = lv_button_create(parent);
     lv_obj_set_pos(pause, landscape ? 272 : 188, landscape ? 4 : 180);
     lv_obj_set_size(pause, 42, 38);
-    lv_obj_set_style_bg_color(pause, lv_palette_darken(LV_PALETTE_BLUE_GREY, 3), 0);
+    skin.makeSecondary(pause);
     lv_obj_add_event_cb(pause, onPauseClicked, LV_EVENT_CLICKED, this);
     lv_obj_t* pauseIcon = lv_label_create(pause);
     lv_label_set_text(pauseIcon, LV_SYMBOL_PAUSE);
+    lv_obj_set_style_text_font(pauseIcon, skin.fonts.smallIcon, 0);
     lv_obj_center(pauseIcon);
 
     struct Place {
@@ -144,8 +155,7 @@ void TetrisApp::onStart(lv_obj_t* parent) {
     message_ = lv_label_create(parent);
     lv_obj_set_width(message_, Tetris::kColumns * cell);
     lv_obj_set_style_text_align(message_, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_bg_color(message_, lv_color_black(), 0);
-    lv_obj_set_style_bg_opa(message_, LV_OPA_80, 0);
+    skin.styleOverlay(message_);
     lv_obj_set_style_pad_ver(message_, 24, 0);
     lv_obj_set_clickable(message_, true);
     lv_obj_add_event_cb(message_, onMessageClicked, LV_EVENT_CLICKED, this);
@@ -185,7 +195,7 @@ void TetrisApp::addButton(lv_obj_t* parent, Command command, const char* symbol,
     lv_obj_add_event_cb(button, onReleased, LV_EVENT_PRESS_LOST, this);
     lv_obj_t* icon = lv_label_create(button);
     lv_label_set_text(icon, symbol);
-    lv_obj_set_style_text_font(icon, &ui_font_20, 0);
+    lv_obj_set_style_text_font(icon, ui::skin().fonts.icon, 0);
     lv_obj_center(icon);
 }
 

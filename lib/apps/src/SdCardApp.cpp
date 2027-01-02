@@ -6,6 +6,8 @@
 #include <cstring>
 #include <new>
 
+#include "Skin.h"
+
 namespace {
 /// Senza scheda si riprova a intervalli: basta inserirla.
 constexpr uint32_t kRetryMs = 3000;
@@ -50,6 +52,7 @@ void SdCardApp::onStart(lv_obj_t* parent) {
 
     message_ = lv_label_create(parent);
     lv_obj_set_width(message_, lv_pct(90));
+    lv_obj_set_style_text_color(message_, ui::skin().colors.onPhoto, 0);
     lv_obj_set_style_text_align(message_, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_center(message_);
 
@@ -59,8 +62,7 @@ void SdCardApp::onStart(lv_obj_t* parent) {
     lv_obj_set_height(caption_, 24);
     lv_obj_set_style_pad_hor(caption_, 8, 0);
     lv_obj_set_style_pad_ver(caption_, 3, 0);
-    lv_obj_set_style_bg_color(caption_, lv_color_black(), 0);
-    lv_obj_set_style_bg_opa(caption_, LV_OPA_60, 0);
+    ui::skin().styleCaption(caption_);
     lv_obj_align(caption_, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_obj_set_hidden(caption_, true);
 

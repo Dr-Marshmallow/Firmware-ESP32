@@ -12,29 +12,30 @@ class Shell : public AppHost {
 public:
     using LaunchHandler = std::function<void(size_t index)>;
     using BackHandler = std::function<void()>;
-    using ResizeHandler = std::function<void()>;
+    using RestartHandler = std::function<void()>;
 
     /// Crea e mostra la schermata principale. Richiede LVGL e un display già pronti.
-    /// `onResize` viene chiamato quando lo schermo passa da verticale a orizzontale o
-    /// viceversa: deve riaprire l'app visibile.
+    /// `onRestart` viene chiamato quando cambiano l'orientamento dello schermo o lo stile
+    /// dell'interfaccia: deve riaprire l'app visibile.
     void begin(const AppDescriptor* apps, size_t count, LaunchHandler onLaunch, BackHandler onBack,
-               ResizeHandler onResize);
+               RestartHandler onRestart);
 
     lv_obj_t* openAppView(const AppDescriptor& app) override;
     void closeAppView() override;
 
 private:
-    void addTile(const AppDescriptor& app, size_t index);
-    void fitTiles();
+    void buildHome();
+    void restart();
 
     static void onTileClicked(lv_event_t* event);
     static void onBackClicked(lv_event_t* event);
     static void onResolutionChanged(lv_event_t* event);
 
-    lv_obj_t* home_ = nullptr;
-    lv_obj_t* grid_ = nullptr;
+    const AppDescriptor* apps_ = nullptr;
+    size_t count_ = 0;
+    lv_obj_t* home_ = nullptr;  ///< Manca mentre un'app è aperta: si ricrea alla chiusura.
     lv_obj_t* appScreen_ = nullptr;
     LaunchHandler onLaunch_;
     BackHandler onBack_;
-    ResizeHandler onResize_;
+    RestartHandler onRestart_;
 };

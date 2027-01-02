@@ -14,13 +14,16 @@ principale, la barra con il titolo e il tasto Indietro sono già gestiti.
 
 #include "App.h"
 #include "AppContext.h"
+#include "Draw.h"
+#include "Skin.h"
 
 class CounterApp : public App {
 public:
     explicit CounterApp(AppContext&) {}
 
     void onStart(lv_obj_t* parent) override {
-        label_ = lv_label_create(parent);
+        const ui::Skin& skin = ui::skin();
+        label_ = ui::createLabel(parent, "", skin.fonts.title, skin.colors.text);
         lv_obj_center(label_);
     }
 
@@ -69,4 +72,10 @@ Il test `test_ui` apre e chiude da solo ogni app registrata.
   serve, `ui::isLandscape()` da `UiLayout.h`. Ruotando lo schermo l'app viene chiusa e riaperta,
   quindi `onStart()` trova sempre le dimensioni definitive. `test_ui` prova tutto in verticale e
   in orizzontale.
-- Per i testi usa i font `ui_font_*`, che comprendono le lettere accentate.
+- **Segui lo stile scelto**: crea i componenti con `ui::skin()` (`createSection()`,
+  `createButton()`, `createSlider()`…) e prendi da lì font, colori e misure; sono descritti in
+  `Skin.h`. Così l'app funziona in tutti gli stili. `test_ui` la prova in ognuno.
+- Nella schermata principale un'app nuova usa in tutti gli stili l'icona del registro e un colore
+  neutro. Per dargliene di propri aggiungi il suo `id` ad `appSymbol()` in `Skin.cpp`, a
+  `tileColor()` in `MosaicSkin.cpp` e a `lineColor()` in `MetroSkin.cpp`; i disegni delle icone sono
+  in `tools/ui_fonts.py`.

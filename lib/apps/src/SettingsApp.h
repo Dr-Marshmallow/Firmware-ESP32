@@ -2,15 +2,15 @@
 
 #include <lvgl.h>
 
-#include <array>
 #include <memory>
 #include <optional>
 
 #include "App.h"
 #include "AppContext.h"
+#include "Skin.h"
 
-/// Impostazioni della scheda: luminosità e orientamento dello schermo, calibrazione e prova del
-/// tocco, informazioni di sistema.
+/// Impostazioni della scheda: luminosità, orientamento e stile, calibrazione e prova del tocco,
+/// informazioni di sistema.
 class SettingsApp : public App {
 public:
     explicit SettingsApp(AppContext& context) : context_(context), settings_(context.settings) {}
@@ -22,6 +22,7 @@ public:
 
 private:
     void showSettings();
+    void clearPage();
     void showBrightness();
     void showRotation();
     void startCalibration();
@@ -39,9 +40,10 @@ private:
     lv_obj_t* parent_ = nullptr;
     std::unique_ptr<App> page_;  ///< Pagina aperta sopra le impostazioni, se c'è.
     AppFactory nextPage_ = nullptr;  ///< Pagina da aprire al prossimo onTick().
-    lv_obj_t* label_ = nullptr;
-    std::array<lv_obj_t*, 4> rotations_{};
-    lv_obj_t* result_ = nullptr;
+    ui::Style style_ = ui::Style::Classic;  ///< Quello in uso all'apertura.
+    ui::Slider brightness_;
+    lv_obj_t* rotations_[4]{};
+    lv_obj_t* toolsTitle_ = nullptr;  ///< Mostra anche l'esito della calibrazione.
 
     std::optional<TouchCalibration> calibration_;
     lv_obj_t* overlay_ = nullptr;  ///< Copre tutto lo schermo durante la calibrazione.
