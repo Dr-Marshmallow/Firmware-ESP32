@@ -5,8 +5,20 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+Si aggiornano la scheda e il programma per Windows.
+
 ### Aggiunto
 
+- **Impostazioni > Riposo**: dopo alcuni minuti senza tocchi parte uno screen saver, e poi si può
+  spegnere lo schermo. Il primo tocco lo riaccende senza premere nulla.
+- **Ora** nella schermata principale e nel nuovo screen saver **Orologio**, ricevuta dal PC.
+- **Avvisi di Claude**, da attivare nel menu di PC Deck: una fascia sulla scheda e il LED segnalano
+  quando Claude Code chiede un permesso, aspetta una risposta o ha finito.
+- **PC Deck**: i pulsanti della scheda App possono anche premere una combinazione di tasti, bloccare il
+  PC, catturare lo schermo, silenziare il microfono o mostrare il desktop. Si scelgono da una finestra
+  sul PC.
+- **PC Deck**: la scheda Media mostra titolo, artista e copertina del brano, e il tasto centrale indica
+  se è in riproduzione o in pausa.
 - Pagina web per [provare il firmware nel browser](https://dr-marshmallow.github.io/Firmware-ESP32/),
   senza scheda. PC, webcam, scheda SD e microfono sono simulati.
 

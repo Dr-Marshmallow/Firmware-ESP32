@@ -142,7 +142,15 @@ function stopAudio() {
 
 // --- PC finto -----------------------------------------------------------------------------
 
-const APPS = ["Browser", "Calcolatrice", "Blocco note", "Gestione attività", "Terminale", "Claude"];
+const APPS = [
+  ["Browser", "p"], ["Calcolatrice", "p"], ["Blocco note", "p"], ["Terminale", "p"],
+  ["Claude", "p"], ["Annulla", "k"], ["Mostra il desktop", "a"], ["Blocca il PC", "a"],
+];
+const TRACKS = [
+  ["Onda lunga", "Banda inventata", "#2b6cb0", "#f6c643"],
+  ["Notte di prova", "I Simulati", "#44337a", "#e8607a"],
+  ["Sole finto", "Duo Esempio", "#c4573a", "#fff3d6"],
+];
 const MEDIA = {
   previous: "brano precedente",
   playpause: "riproduci o pausa",
@@ -166,6 +174,9 @@ const pc = {
   pressed: false,
   camera: { until: 0, width: 0, height: 0, busy: 0, next: 0 },
   imageId: 0,
+  track: 0,
+  playing: true,
+  coverTurn: 0,
 
   send(message) {
     const text = Module.stringToNewUTF8(JSON.stringify(message) + "\n");
@@ -181,9 +192,38 @@ const pc = {
     });
   },
 
+  /// Ora locale di chi guarda: serve solo al firmware, che gira in questa pagina.
+  sendTime() {
+    const now = Date.now();
+    const local = now - new Date(now).getTimezoneOffset() * 60000;
+    this.send({ t: "time", v: Math.floor(local / 1000) });
+  },
+
+  sendTrack() {
+    const [title, artist] = TRACKS[this.track];
+    this.send({ t: "track", playing: this.playing, title, artist });
+  },
+
+  async sendCover() {
+    const turn = ++this.coverTurn;
+    const picture = drawCover(TRACKS[this.track]);
+    const blob = await new Promise((done) => picture.toBlob(done, "image/jpeg", 0.8));
+    // Con Fotocamera aperta la copertina aspetta, come nel programma vero.
+    while (this.camera.sending || this.camera.shooting || performance.now() < this.camera.until) {
+      await new Promise((done) => setTimeout(done, 300));
+    }
+    if (turn !== this.coverTurn || !$("connected").checked) return;
+    this.sendBytes(new Uint8Array(await blob.arrayBuffer()), { cover: true });
+  },
+
   sendAll() {
+    this.sendTime();
     this.sendState();
-    this.send({ t: "apps", names: APPS });
+    this.send({
+      t: "apps", names: APPS.map(([name]) => name), kinds: APPS.map(([, kind]) => kind).join(""),
+    });
+    this.sendTrack();
+    this.sendCover();
     this.send({
       t: "claude", error: "",
       session: { pct: 34, reset: "esempio, tra 2h 10m" },
@@ -198,10 +238,19 @@ const pc = {
       case "volume": this.volume = value; note(`Volume al ${value}%`); break;
       case "mute": this.mute = value; note(value ? "Audio disattivato" : "Audio riattivato"); break;
       case "brightness": this.brightness = value; note(`Luminosità al ${value}%`); break;
-      case "media": note(`Tasto multimediale: ${MEDIA[value]}`); break;
+      case "media":
+        note(`Tasto multimediale: ${MEDIA[value]}`);
+        if (value === "playpause") {
+          this.playing = !this.playing;
+        } else {
+          this.track = (this.track + (value === "next" ? 1 : TRACKS.length - 1)) % TRACKS.length;
+          this.sendCover();
+        }
+        this.sendTrack();
+        break;
       case "launch":
-        $("app").textContent = APPS[value];
-        note(`Aperta l'applicazione ${APPS[value]}`);
+        if (APPS[value][1] === "p") $("app").textContent = APPS[value][0];
+        note(`Premuto il pulsante ${APPS[value][0]}`);
         break;
       case "move": this.move(message.x, message.y); break;
       case "button": this.press(value, message.down); break;
@@ -255,10 +304,14 @@ const pc = {
     const picture = drawScene(width, height);
     const blob = await new Promise((done) => picture.toBlob(done, "image/jpeg", quality));
     const bytes = new Uint8Array(await blob.arrayBuffer());
-    const id = ++this.imageId;
     this.camera.busy = bytes.length;
     this.camera.next = performance.now() + 2000; // Se la conferma non arriva, si riprova.
-    this.send({ t: "image", id, size: bytes.length, ...(photo && { photo }) });
+    this.sendBytes(bytes, photo && { photo });
+  },
+
+  sendBytes(bytes, details) {
+    const id = ++this.imageId;
+    this.send({ t: "image", id, size: bytes.length, ...details });
     for (let at = 0; at < bytes.length; at += 720) {
       const part = String.fromCharCode(...bytes.subarray(at, at + 720));
       this.send({ t: "data", id, at, v: btoa(part) });
@@ -288,6 +341,20 @@ const pc = {
 
 function note(text) {
   $("event").textContent = text;
+}
+
+function drawCover([, , background, ink]) {
+  const picture = document.createElement("canvas");
+  picture.width = picture.height = 40;
+  const draw = picture.getContext("2d");
+  draw.fillStyle = background;
+  draw.fillRect(0, 0, 40, 40);
+  draw.fillStyle = ink;
+  for (let i = 0; i < 5; ++i) {
+    const height = 8 + 20 * Math.abs(Math.sin(i * 1.7 + background.length + ink.charCodeAt(1)));
+    draw.fillRect(5 + i * 6.5, 20 - height / 2, 4, height);
+  }
+  return picture;
 }
 
 /// Ciò che "vede" la webcam finta: un disegno che si muove, con la scritta che lo dice.
@@ -351,6 +418,14 @@ $("connected").addEventListener("change", (event) => {
   }
 });
 
+$("alert").addEventListener("click", () => {
+  if (!$("connected").checked) return;
+  const kinds = ["permission", "question", "done"];
+  pc.alerts = (pc.alerts ?? -1) + 1;
+  pc.send({ t: "alert", v: kinds[pc.alerts % kinds.length], folder: "Progetto di esempio" });
+  note("Avviso di Claude inviato alla scheda: tocca la fascia per chiuderla");
+});
+
 $("reset").addEventListener("click", () => {
   for (const key of Object.keys(localStorage)) {
     if (key.startsWith(STORAGE)) localStorage.removeItem(key);
@@ -377,6 +452,7 @@ var Module = {
       $("loading").hidden = true;
       pc.show();
       setInterval(() => $("connected").checked && pc.sendState(), 1000);
+      setInterval(() => $("connected").checked && pc.sendTime(), 60000);
       requestAnimationFrame(frame);
     });
   },

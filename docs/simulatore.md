@@ -9,14 +9,15 @@ ciò che sta sotto: al posto dei driver c'è `WebHal`, al posto del collegamento
 | Parte | Nella pagina |
 |---|---|
 | Schermo, tocco, LED | Disegnati nella pagina; il tasto Maiusc aggiunge un secondo dito al mouse |
-| PC di PC Deck | Un desktop disegnato, con valori e limiti di Claude inventati |
+| PC di PC Deck | Un desktop disegnato, con valori, limiti di Claude, brani e avvisi inventati |
+| Ora | Quella del dispositivo di chi guarda; resta nella pagina |
 | Webcam | Una scena disegnata, con la scritta "Webcam simulata" |
 | Scheda SD | Le immagini di `test/data/sd`, in memoria fino alla chiusura della pagina |
 | Microfono | Un rumore generato |
 | Altoparlante | Vero: il suono esce dal dispositivo di chi guarda |
 | Impostazioni, record e partite | Salvati nel browser |
 
-La pagina non legge il computer di chi la usa, non chiede permessi e non invia dati.
+A parte l'ora, la pagina non legge il computer di chi la usa; non chiede permessi e non invia dati.
 
 ## File
 

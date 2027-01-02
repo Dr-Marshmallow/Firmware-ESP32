@@ -14,10 +14,10 @@ e microfono sono simulati con dati inventati, e il tuo computer non viene letto 
 
 | App | Funzione |
 |---|---|
-| **PC Deck** | Uso di CPU, GPU e RAM, temperature e limiti di Claude; volume, luminosità e riproduzione multimediale; avvio di applicazioni; trackpad |
-| **Screen saver** | Acquario tropicale, caminetto e Game of Life a tutto schermo |
+| **PC Deck** | Uso di CPU, GPU e RAM, temperature e limiti di Claude; volume, luminosità e brano in riproduzione; pulsanti per applicazioni, combinazioni di tasti e azioni; avvisi di Claude Code; trackpad |
+| **Screen saver** | Acquario tropicale, caminetto, Game of Life e orologio a tutto schermo |
 | **Giochi** | Tetris, Prato fiorito e Blackjack |
-| **Impostazioni** | Stile dell'interfaccia, luminosità e orientamento del display della scheda, calibrazione del tocco, test dello schermo, versione del firmware, memoria e batteria |
+| **Impostazioni** | Stile dell'interfaccia, luminosità e orientamento del display della scheda, riposo dello schermo, calibrazione del tocco, test dello schermo, versione del firmware, memoria e batteria |
 | **LED** | Colore e intensità del LED RGB della scheda |
 | **SD card** | Foto della scheda SD, da sfogliare e ingrandire con il tocco |
 | **Fotocamera** | Scatta foto con la webcam del PC e le salva nella scheda SD |
@@ -41,6 +41,18 @@ per tutte le sezioni, in verticale e in orizzontale. Gli screen saver sono ugual
 
 In **Impostazioni > Orientamento** scegli tra verticale, orizzontale e le due versioni capovolte.
 La scelta resta memorizzata. È manuale perché la scheda non ha un sensore di orientamento.
+
+### Far riposare lo schermo
+
+In **Impostazioni > Riposo** scegli dopo quanti minuti senza tocchi parte uno screen saver, quale, e dopo
+quanto si spegne lo schermo. All'inizio è su **Mai**. Il primo tocco riaccende lo schermo senza premere
+nulla, e ritrovi l'app com'era.
+
+Il riposo non parte durante una partita, una calibrazione o con **Fotocamera** e **Fonometro** aperti. Con
+la scheda Monitor di PC Deck aperta lo schermo resta acceso, se non scegli diversamente.
+
+L'ora compare nella schermata principale e nello screen saver **Orologio** dopo il collegamento al PC: la
+scheda non ha un orologio proprio. Se poi la scolleghi dal PC ma resta accesa, con la batteria, prosegue da sola.
 
 ### Calibrare il tocco
 
@@ -129,6 +141,18 @@ Da quel momento il programma parte con Windows e mostra un'icona accanto all'oro
 si può disattivare, riattivare o chiudere. L'unità scompare quando il programma risponde.
 Windows non permette a un dispositivo USB di avviare programmi da solo: il primo clic è
 sempre necessario.
+
+### Vedere il brano, usare i pulsanti e ricevere gli avvisi
+
+Servono la scheda e il programma per Windows aggiornati alla stessa versione.
+
+- La scheda **Media** mostra titolo, artista e copertina di ciò che il PC riproduce. In orizzontale c'è
+  solo una riga con titolo e artista, in alto.
+- I pulsanti della scheda **App** aprono un programma, premono una combinazione di tasti o eseguono
+  un'azione pronta, come bloccare il PC. Li scegli sul PC dal menu dell'icona, con
+  [Scegli le applicazioni](companion/README.md#pulsanti-della-scheda-app).
+- Dallo stesso menu attivi gli [avvisi di Claude](companion/README.md#avvisi-di-claude): una fascia e il
+  LED ti avvertono quando Claude Code chiede un permesso, aspetta una risposta o ha finito.
 
 ### Usare il trackpad
 
@@ -225,7 +249,7 @@ PC Deck e il programma per Windows dialogano così:
 
 ![Messaggi scambiati tra la scheda e il PC](docs/images/dialogo-pc-deck.svg)
 
-La scheda invia solo la posizione dell'app nell'elenco, mai un comando o un percorso. I messaggi
+La scheda invia solo la posizione del pulsante nell'elenco, mai un comando, un tasto o un percorso. I messaggi
 sono descritti nel [protocollo](docs/protocollo-pc-deck.md).
 
 ## Struttura
