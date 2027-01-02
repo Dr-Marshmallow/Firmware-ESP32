@@ -19,7 +19,9 @@ public:
     void onTick(uint32_t nowMs) override;
     void onStop() override;
     bool onBack() override;
-    bool keepsAwake() const override { return calibration_.has_value(); }
+    bool keepsAwake() const override {
+        return calibration_.has_value() || (page_ && page_->keepsAwake());
+    }
 
 private:
     void showSettings();

@@ -25,7 +25,7 @@ Si aggiornano la scheda e il programma per Windows.
 ### Rimosso
 
 - La sezione **Screen saver** della schermata principale: gli screen saver si scelgono in
-  **Impostazioni > Riposo** e partono da soli.
+  **Impostazioni > Riposo**, dove **Prova** li mostra subito.
 
 ## [0.12.0] - 2027-01-02
 

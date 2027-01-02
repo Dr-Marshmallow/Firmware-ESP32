@@ -1000,6 +1000,14 @@ void test_every_screen_saver_can_be_chosen() {
     for (size_t i = 0; i < kScreenSaverCount; ++i) {
         tapLabel(kScreenSavers[i].name);
         TEST_ASSERT_EQUAL(i, settings.rest().saver);
+        tapLabel("Prova");
+        TEST_ASSERT_NOT_NULL(canvasOnTop());
+        TEST_ASSERT_TRUE(apps.keepsAwake());
+        tap(screenWidth() / 2, screenHeight() / 2);  // Chiude senza cambiare le scelte.
+        TEST_ASSERT_NULL(canvasOnTop());
+        TEST_ASSERT_FALSE(apps.keepsAwake());
+        TEST_ASSERT_EQUAL(i, settings.rest().saver);
+        TEST_ASSERT_NOT_NULL(findLabel("Prova"));
     }
 }
 

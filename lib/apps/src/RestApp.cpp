@@ -24,7 +24,7 @@ void RestApp::onStart(lv_obj_t* parent) {
     const auto addGroup = [&](const char* title, size_t count, int columns) {
         lv_obj_t* grid = skin.createSection(parent, title, false);
         const int rows = (static_cast<int>(count) + columns - 1) / columns;
-        lv_obj_set_flex_grow(lv_obj_get_parent(grid), static_cast<uint8_t>(rows));
+        lv_obj_set_flex_grow(lv_obj_get_parent(grid), static_cast<uint8_t>(2 * rows));
         ui::setGrid(grid, columns, rows, LV_MIN(gap, 4));
         return grid;
     };
@@ -33,7 +33,9 @@ void RestApp::onStart(lv_obj_t* parent) {
     lv_obj_t* wait = addGroup("Dopo quanti minuti", kTimes, kTimes);
     lv_obj_t* saver = addGroup("Screen saver", kScreenSaverCount, saverColumns);
     lv_obj_t* off = addGroup("E schermo spento dopo altri", kTimes, kTimes);
-    lv_obj_t* monitor = addGroup("Con PC Deck > Monitor", 1, 1);
+    // Il primo pulsante riguarda la scheda Monitor di PC Deck.
+    lv_obj_t* last = ui::createFlow(parent, LV_FLEX_FLOW_ROW, lv_pct(100), 0, LV_MIN(gap, 4));
+    lv_obj_set_flex_grow(last, 2);
     for (size_t i = 0; i < kTimes; ++i) {
         wait_[i] = addButton(wait, kNames[i], i, kTimes, onWaitClicked);
         off_[i] = addButton(off, kNames[i], i, kTimes, onOffClicked);
@@ -64,7 +66,13 @@ void RestApp::onStart(lv_obj_t* parent) {
         columns_[count] = LV_GRID_TEMPLATE_LAST;
         lv_obj_set_style_grid_column_dsc_array(saver, columns_, 0);
     }
-    monitor_ = addButton(monitor, "", 0, 1, onMonitorClicked);
+    monitor_ = addButton(last, "", 0, 1, onMonitorClicked);
+    try_ = skin.createButton(last, "Prova");
+    lv_obj_add_event_cb(try_, onTryClicked, LV_EVENT_CLICKED, this);
+    for (lv_obj_t* button : {monitor_, try_}) {
+        lv_obj_set_size(button, 0, lv_pct(100));
+        lv_obj_set_flex_grow(button, button == try_ ? 2 : 5);
+    }
     show();
 }
 
@@ -89,8 +97,8 @@ void RestApp::show() {
         if (saver_[i]) lv_obj_set_state(saver_[i], LV_STATE_CHECKED, i == rest.saver);
     }
     lv_obj_set_state(monitor_, LV_STATE_CHECKED, rest.overMonitor);
-    lv_label_set_text(lv_obj_get_child(monitor_, 0),
-                      rest.overMonitor ? "Riposa come le altre" : "Lo schermo resta acceso");
+    lv_label_set_text_fmt(lv_obj_get_child(monitor_, 0), "Con Monitor aperto:\n%s",
+                          rest.overMonitor ? "riposa" : "resta acceso");
 }
 
 // --- Eventi ------------------------------------------------------------------------------
@@ -125,4 +133,10 @@ void RestApp::onMonitorClicked(lv_event_t* event) {
     rest.overMonitor = !rest.overMonitor;
     self->settings_.saveRest(rest);
     self->show();
+}
+
+void RestApp::onTryClicked(lv_event_t* event) {
+    auto* self = static_cast<RestApp*>(lv_event_get_user_data(event));
+    if (self->player_.play(self->settings_.rest().saver, self->clock_)) return;
+    lv_label_set_text(lv_obj_get_child(self->try_, 0), "Memoria piena");
 }

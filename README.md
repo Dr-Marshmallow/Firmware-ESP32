@@ -44,8 +44,8 @@ La scelta resta memorizzata. È manuale perché la scheda non ha un sensore di o
 ### Far riposare lo schermo
 
 In **Impostazioni > Riposo** scegli uno screen saver (acquario, caminetto, Game of Life o orologio), dopo
-quanti minuti senza tocchi parte e dopo quanto si spegne lo schermo. All'inizio è su **Mai**. Il primo
-tocco riaccende lo schermo senza premere nulla, e ritrovi l'app com'era.
+quanti minuti senza tocchi parte e dopo quanto si spegne lo schermo. All'inizio è su **Mai**. Con
+**Prova** lo vedi subito. Il primo tocco riaccende lo schermo senza premere nulla, e ritrovi l'app com'era.
 
 Il riposo non parte durante una partita, una calibrazione o con **Fotocamera** e **Fonometro** aperti. Con
 la scheda Monitor di PC Deck aperta lo schermo resta acceso, se non scegli diversamente.
