@@ -5,6 +5,8 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+## [0.10.1] - 2027-01-02
+
 Si aggiorna solo il programma per Windows.
 
 ### Corretto
