@@ -11,6 +11,12 @@ Si aggiorna solo la scheda: il programma per Windows non cambia.
 
 - **Giochi**: una partita interrotta riprende da dove era, anche dopo aver spento la scheda. Tetris
   riparte in pausa, con il nuovo pulsante **Ricomincia**.
+- **SD card**: il cestino elimina la foto mostrata, dopo una conferma.
+
+### Modificato
+
+- **SD card**: le foto vanno dalla più recente alla più vecchia, e dopo l'ultima si riparte dalla
+  prima.
 
 ## [0.9.0] - 2027-01-02
 

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <new>
@@ -64,7 +65,23 @@ void SdCardApp::onStart(lv_obj_t* parent) {
     lv_obj_set_style_pad_ver(caption_, 3, 0);
     ui::skin().styleCaption(caption_);
     lv_obj_align(caption_, LV_ALIGN_BOTTOM_MID, 0, 0);
-    lv_obj_set_hidden(caption_, true);
+
+    trash_ = lv_button_create(parent);
+    lv_obj_set_size(trash_, 46, 42);
+    lv_obj_align(trash_, LV_ALIGN_TOP_RIGHT, -6, 6);
+    ui::skin().makeSecondary(trash_);
+    lv_obj_t* icon = lv_label_create(trash_);
+    lv_label_set_text(icon, LV_SYMBOL_TRASH);
+    lv_obj_set_style_text_font(icon, ui::skin().fonts.icon, 0);
+    lv_obj_center(icon);
+    lv_obj_add_event_cb(
+        trash_,
+        [](lv_event_t* event) {
+            static_cast<SdCardApp*>(lv_event_get_user_data(event))->askToErase();
+        },
+        LV_EVENT_CLICKED, this);
+    setCaptionHidden(true);
+    createConfirmation(parent);
 
     view_.setViewport(width_, height_);
     if (!pixels_) {
@@ -78,6 +95,7 @@ void SdCardApp::onStart(lv_obj_t* parent) {
 void SdCardApp::onTick(uint32_t) {
     if (scan_ && scan_->done) finishScan();
     if (load_ && load_->done && !reported_) finishLoad();
+    if (erase_ && erase_->done) finishErase();
     if (pixels_ && !card_ && !scan_ && lv_tick_get() - scanEndedMs_ >= kRetryMs) startScan();
 }
 
@@ -87,6 +105,12 @@ void SdCardApp::onStop() {
     // I lavori si eseguono in ordine: la scheda si chiude dopo quelli annullati.
     Hal& hal = hal_;
     hal.runInBackground([&hal] { hal.closeSdCard(); });
+}
+
+bool SdCardApp::onBack() {
+    if (lv_obj_is_hidden(confirmation_)) return false;
+    lv_obj_set_hidden(confirmation_, true);
+    return true;
 }
 
 // --- Scheda ------------------------------------------------------------------------------
@@ -110,7 +134,8 @@ void SdCardApp::finishScan() {
     if (!scan->found || scan->photos.size() == 0) {
         cancelLoad();
         card_.reset();
-        lv_obj_set_hidden(caption_, true);
+        setCaptionHidden(true);
+        lv_obj_set_hidden(confirmation_, true);
         showMessage(scan->found ? "Nessuna foto JPG o PNG nella scheda SD"
                                 : "Nessuna scheda SD.\n\nInseriscine una formattata in FAT32.");
         redraw();
@@ -168,10 +193,93 @@ void SdCardApp::cancelLoad() {
 }
 
 void SdCardApp::go(int step) {
-    if (!card_) return;
-    const auto next = static_cast<int>(index_) + step;
-    if (next < 0 || next >= static_cast<int>(card_->photos.size())) return;
-    index_ = static_cast<size_t>(next);
+    if (!card_ || erase_ || card_->photos.size() < 2) return;
+    const size_t count = card_->photos.size();
+    index_ = (index_ + (step > 0 ? 1 : count - 1)) % count;
+    startLoad();
+}
+
+// --- Eliminazione ------------------------------------------------------------------------
+
+void SdCardApp::createConfirmation(lv_obj_t* parent) {
+    // Copre tutto lo schermo, così la foto sotto non riceve tocchi.
+    confirmation_ = lv_obj_create(parent);
+    lv_obj_remove_style_all(confirmation_);
+    lv_obj_set_size(confirmation_, lv_pct(100), lv_pct(100));
+    ui::skin().styleOverlay(confirmation_);
+    lv_obj_set_scrollable(confirmation_, false);
+    lv_obj_set_flex_flow(confirmation_, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(confirmation_, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(confirmation_, 20, 0);
+
+    question_ = lv_label_create(confirmation_);
+    lv_obj_set_width(question_, lv_pct(90));
+    lv_obj_set_style_text_align(question_, LV_TEXT_ALIGN_CENTER, 0);
+
+    lv_obj_t* buttons = lv_obj_create(confirmation_);
+    lv_obj_remove_style_all(buttons);
+    lv_obj_set_size(buttons, 224, 48);
+    lv_obj_set_flex_flow(buttons, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(buttons, 10, 0);
+    const auto addButton = [&](const char* text, lv_event_cb_t callback) {
+        lv_obj_t* button = ui::skin().createButton(buttons, text);
+        lv_obj_set_height(button, lv_pct(100));
+        lv_obj_set_flex_grow(button, 1);
+        lv_obj_add_event_cb(button, callback, LV_EVENT_CLICKED, this);
+        return button;
+    };
+    ui::skin().makeSecondary(addButton("Annulla", [](lv_event_t* event) {
+        static_cast<SdCardApp*>(lv_event_get_user_data(event))->onBack();
+    }));
+    addButton("Elimina", [](lv_event_t* event) {
+        static_cast<SdCardApp*>(lv_event_get_user_data(event))->startErase();
+    });
+    lv_obj_set_hidden(confirmation_, true);
+}
+
+void SdCardApp::askToErase() {
+    if (!card_ || erase_) return;
+    asked_ = card_->photos.path(index_);
+    lv_label_set_text_fmt(question_, "Eliminare questa foto?\n\n%s\n\nNon si può annullare.",
+                          card_->photos.name(index_));
+    lv_obj_set_hidden(confirmation_, false);
+}
+
+void SdCardApp::startErase() {
+    lv_obj_set_hidden(confirmation_, true);
+    if (erase_) return;
+    cancelLoad();
+    showMessage("Eliminazione...");
+    redraw();
+    erase_ = std::make_shared<Erase>();
+    erase_->path = asked_;
+    hal_.runInBackground([erase = erase_] {
+        erase->good = std::remove(erase->path.c_str()) == 0;
+        erase->done = true;
+    });
+}
+
+void SdCardApp::finishErase() {
+    const std::shared_ptr<Erase> erase = std::move(erase_);
+    erase_.reset();
+    if (!card_) return;  // Nel frattempo la scheda è stata tolta.
+    if (!erase->good) {
+        showMessage("Foto non eliminata: scheda SD protetta o tolta");
+        return;
+    }
+    PhotoList& photos = card_->photos;
+    for (size_t i = 0; i < photos.size(); ++i) {
+        if (erase->path != photos.path(i)) continue;
+        photos.remove(i);
+        break;
+    }
+    if (photos.size() == 0) {
+        startScan();
+        return;
+    }
+    // Al suo posto compare la successiva.
+    index_ %= photos.size();
     startLoad();
 }
 
@@ -185,7 +293,12 @@ void SdCardApp::showMessage(const char* text) {
 void SdCardApp::showCaption() {
     lv_label_set_text_fmt(caption_, "%u / %u   %s", static_cast<unsigned>(index_ + 1),
                           static_cast<unsigned>(card_->photos.size()), card_->photos.name(index_));
-    lv_obj_set_hidden(caption_, false);
+    setCaptionHidden(false);
+}
+
+void SdCardApp::setCaptionHidden(bool hidden) {
+    lv_obj_set_hidden(caption_, hidden);
+    lv_obj_set_hidden(trash_, hidden);
 }
 
 void SdCardApp::redraw() {
@@ -281,8 +394,8 @@ void SdCardApp::onReleased() {
 
 void SdCardApp::onTap() {
     if (!card_) return;
-    // Un tocco mostra o nasconde il nome; due, di conseguenza, lo lasciano com'era.
-    lv_obj_set_hidden(caption_, !lv_obj_is_hidden(caption_));
+    // Un tocco mostra o nasconde nome e cestino; due, di conseguenza, lo lasciano com'era.
+    setCaptionHidden(!lv_obj_is_hidden(caption_));
 
     const TouchPoint at = last_[0];
     const uint32_t now = lv_tick_get();

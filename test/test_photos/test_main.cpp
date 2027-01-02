@@ -4,8 +4,10 @@
 #include <unity.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -122,11 +124,53 @@ void test_list_finds_photos_in_subfolders() {
     PhotoList list;
     TEST_ASSERT_TRUE(list.scan("test/data/sd", kGoOn));
     TEST_ASSERT_EQUAL(3, list.size());
-    TEST_ASSERT_EQUAL_STRING("test/data/sd/DCIM/IMG_0001.jpg", list.path(0));
-    TEST_ASSERT_EQUAL_STRING("IMG_0002.JPG", list.name(1));
-    TEST_ASSERT_EQUAL_STRING("panorama.png", list.name(2));
+    for (size_t i = 0; i < list.size(); ++i) {
+        if (std::string(list.name(i)) == "IMG_0001.jpg") {
+            TEST_ASSERT_EQUAL_STRING("test/data/sd/DCIM/IMG_0001.jpg", list.path(i));
+        }
+    }
     TEST_ASSERT_FALSE(list.scan("test/data/missing", kGoOn));
     TEST_ASSERT_EQUAL(0, list.size());
+}
+
+void test_list_starts_from_the_most_recent() {
+    namespace fs = std::filesystem;
+    const fs::path folder = fs::temp_directory_path() / "pcdeck-test-dates";
+    fs::remove_all(folder);
+    fs::create_directories(folder / "Fotocamera");
+    // Le date dei file valgono solo per quelli senza una data nel nome.
+    const auto now = fs::file_time_type::clock::now();
+    const auto add = [&](const char* name, int daysAgo) {
+        std::ofstream(folder / name) << "x";
+        fs::last_write_time(folder / name, now - std::chrono::hours(24 * daysAgo));
+    };
+    add("vecchia.jpg", 20000);
+    add("Fotocamera/2020-01-02 10.30.05.jpg", 1);
+    add("Fotocamera/2020-01-02 10.30.04.jpg", 0);
+    add("IMG_20200102_103006.jpg", 2);
+    add("IMG-20200103-WA0001.jpg", 3);
+    add("ieri.png", 1);
+    add("12345678901234.jpg", 2);  // Non è una data.
+    add("20201399.jpg", 3);        // Nemmeno questa.
+
+    PhotoList list;
+    TEST_ASSERT_TRUE(list.scan(folder.string().c_str(), kGoOn));
+    const char* const expected[] = {"ieri.png",
+                                    "12345678901234.jpg",
+                                    "20201399.jpg",
+                                    "IMG-20200103-WA0001.jpg",
+                                    "IMG_20200102_103006.jpg",
+                                    "2020-01-02 10.30.05.jpg",
+                                    "2020-01-02 10.30.04.jpg",
+                                    "vecchia.jpg"};
+    TEST_ASSERT_EQUAL(std::size(expected), list.size());
+    for (size_t i = 0; i < list.size(); ++i) {
+        TEST_ASSERT_EQUAL_STRING(expected[i], list.name(i));
+    }
+    list.remove(1);
+    TEST_ASSERT_EQUAL(std::size(expected) - 1, list.size());
+    TEST_ASSERT_EQUAL_STRING("20201399.jpg", list.name(1));
+    fs::remove_all(folder);
 }
 
 void test_view_fits_zooms_and_stays_inside() {
@@ -227,6 +271,7 @@ int main() {
     RUN_TEST(test_bad_files_are_reported);
     RUN_TEST(test_decoding_can_be_cancelled);
     RUN_TEST(test_list_finds_photos_in_subfolders);
+    RUN_TEST(test_list_starts_from_the_most_recent);
     RUN_TEST(test_view_fits_zooms_and_stays_inside);
     RUN_TEST(test_saves_photos_without_overwriting);
     RUN_TEST(test_decodes_from_memory);

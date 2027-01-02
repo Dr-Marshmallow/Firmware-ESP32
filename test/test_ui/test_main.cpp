@@ -4,11 +4,13 @@
 #include <lvgl.h>
 #include <unity.h>
 
+#include <chrono>
 #include <cmath>
 #include <cstdio>
-#include <filesystem>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 #include "../support/FakeChannel.h"
@@ -694,13 +696,24 @@ void test_sound_meter_shows_level_and_history() {
 }
 
 void test_sd_card_browses_and_zooms_photos() {
+    namespace fs = std::filesystem;
+    const fs::path card = fs::temp_directory_path() / "pcdeck-test-photos";
+    fs::remove_all(card);
+    fs::copy("test/data/sd", card, fs::copy_options::recursive);
+    int age = 0;
+    for (const char* name : {"DCIM/IMG_0001.jpg", "DCIM/IMG_0002.JPG", "panorama.png"}) {
+        fs::last_write_time(card / name,
+                            fs::file_time_type::clock::now() - std::chrono::hours(++age));
+    }
+    const std::string cardPath = card.string();
+
     hal.sdCard = nullptr;
     tapLabel("SD card");
     TEST_ASSERT_NOT_NULL(findLabel("Nessuna scheda SD"));
     snapshot("sd-card-missing");
     drag(200, 60, 150);  // Senza foto i gesti non fanno nulla.
     release();
-    hal.sdCard = "test/data/sd";  // Inserita ad app aperta.
+    hal.sdCard = cardPath.c_str();  // Inserita ad app aperta.
     run(3500);
     TEST_ASSERT_NOT_NULL(findLabel("1 / 3   IMG_0001.jpg"));
     TEST_ASSERT_TRUE(lv_obj_is_hidden(findLabel("Caricamento")));
@@ -714,7 +727,10 @@ void test_sd_card_browses_and_zooms_photos() {
     drag(60, 200, 150);
     release();
     TEST_ASSERT_NOT_NULL(findLabel("1 / 3"));
-    drag(60, 200, 150);  // È già la prima.
+    drag(60, 200, 150);  // Prima della prima c'è l'ultima, e viceversa.
+    release();
+    TEST_ASSERT_NOT_NULL(findLabel("3 / 3   panorama.png"));
+    drag(200, 60, 150);
     release();
     TEST_ASSERT_NOT_NULL(findLabel("1 / 3"));
 
@@ -757,6 +773,44 @@ void test_sd_card_browses_and_zooms_photos() {
     }
     tap(120, 150);
     TEST_ASSERT_TRUE(lv_obj_is_hidden(caption));
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(lv_obj_get_parent(findLabel(LV_SYMBOL_TRASH))));
+    run(600);
+    tap(120, 150);
+
+    // Si elimina solo dopo la conferma.
+    const auto confirm = [] {
+        tapLabel(LV_SYMBOL_TRASH);
+        lv_obj_t* cancel = lv_obj_get_parent(findLabel("Annulla"));
+        lv_area_t area;
+        lv_obj_get_coords(findLabel("Elimina", lv_obj_get_parent(cancel)), &area);
+        tap((area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2);
+        run(100);
+    };
+    tapLabel(LV_SYMBOL_TRASH);
+    TEST_ASSERT_NOT_NULL(findLabel("Eliminare questa foto?\n\nIMG_0001.jpg"));
+    snapshot("sd-card-delete");
+    tapLabel("Annulla");
+    tapLabel(LV_SYMBOL_TRASH);
+    tapBack();  // Chiude solo la domanda.
+    TEST_ASSERT_NOT_NULL(findLabel("1 / 3"));
+    TEST_ASSERT_TRUE(fs::exists(card / "DCIM/IMG_0001.jpg"));
+    confirm();
+    TEST_ASSERT_FALSE(fs::exists(card / "DCIM/IMG_0001.jpg"));
+    TEST_ASSERT_NOT_NULL(findLabel("1 / 2   IMG_0002.JPG"));
+    drag(200, 60, 150);
+    release();
+    confirm();  // Era l'ultima: si torna alla prima.
+    TEST_ASSERT_FALSE(fs::exists(card / "panorama.png"));
+    TEST_ASSERT_NOT_NULL(findLabel("1 / 1   IMG_0002.JPG"));
+    fs::remove(card / "DCIM/IMG_0002.JPG");
+    confirm();
+    TEST_ASSERT_NOT_NULL(findLabel("Foto non eliminata"));
+    std::ofstream(card / "ultima.jpg") << "x";
+    tapBack();
+    tapLabel("SD card");
+    confirm();
+    TEST_ASSERT_NOT_NULL(findLabel("Nessuna foto"));
+    fs::remove_all(card);
 
     // Tolta la scheda, la foto successiva non si apre e si torna ad aspettarla.
     hal.sdCard = "test/data/missing";

@@ -50,7 +50,8 @@ scelta viene ripresa alla riaccensione.
 
 ## Vedere le foto
 
-Inserisci una scheda microSD e apri **SD card**. Le foto si cercano anche nelle sottocartelle.
+Inserisci una scheda microSD e apri **SD card**. Le foto si cercano anche nelle sottocartelle e
+si vedono dalla più recente alla più vecchia; dopo l'ultima si riparte dalla prima.
 
 | Gesto | Effetto |
 |---|---|
@@ -58,7 +59,8 @@ Inserisci una scheda microSD e apri **SD card**. Le foto si cercano anche nelle 
 | Allarga o avvicina due dita | Ingrandisce o rimpicciolisce |
 | Doppio tocco | Ingrandisce in quel punto, o torna alla foto intera |
 | Trascina una foto ingrandita | La sposta |
-| Tocca una volta | Mostra o nasconde il nome |
+| Tocca una volta | Mostra o nasconde il nome e il cestino |
+| Tocca il cestino | Elimina la foto, dopo una conferma |
 
 - La scheda SD deve essere in **FAT32**. Quelle oltre 32 GB sono di solito in exFAT, che non viene
   letto.
@@ -66,7 +68,10 @@ Inserisci una scheda microSD e apri **SD card**. Le foto si cercano anche nelle 
   HEIC degli iPhone vanno prima convertite.
 - Le foto grandi vengono ridotte durante la lettura a circa 2 megapixel. I JPG progressivi, comuni
   tra le immagini scaricate dal web, si vedono a un ottavo della risoluzione.
-- **SD card** legge la scheda e non la modifica. Solo **Fotocamera** aggiunge file.
+- L'ordine segue la data scritta nel nome del file, come quelle di **Fotocamera** e di molti
+  telefoni. Se manca, vale la data di modifica del file.
+- Una foto eliminata non si può recuperare. Nient'altro viene modificato: **SD card** cancella solo le
+  foto che scegli e **Fotocamera** aggiunge solo le sue.
 
 ## Scattare foto
 

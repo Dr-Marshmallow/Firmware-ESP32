@@ -14,9 +14,9 @@
 
 /**
  * Foto della scheda SD. Si sfogliano trascinandole di lato e si ingrandiscono con due dita
- * o con un doppio tocco. La scheda viene solo letta.
+ * o con un doppio tocco. Il cestino ne elimina una, dopo una conferma.
  *
- * Lettura e decodifica avvengono in sottofondo: ogni lavoro ha i propri dati, condivisi con
+ * Lettura, decodifica ed eliminazione avvengono in sottofondo: ogni lavoro ha i propri dati, condivisi con
  * l'app, così può finire anche dopo che l'app è stata chiusa.
  */
 class SdCardApp : public App {
@@ -26,6 +26,7 @@ public:
     void onStart(lv_obj_t* parent) override;
     void onTick(uint32_t nowMs) override;
     void onStop() override;
+    bool onBack() override;
 
 private:
     struct Job {
@@ -41,6 +42,10 @@ private:
         Photo photo;
         PhotoError error = PhotoError::None;
     };
+    struct Erase : Job {
+        std::string path;
+        bool good = false;
+    };
 
     void startScan();
     void finishScan();
@@ -48,12 +53,18 @@ private:
     void finishLoad();
     void cancelLoad();
 
-    /// Passa alla foto successiva (1) o precedente (-1), se esiste.
+    void createConfirmation(lv_obj_t* parent);
+    void askToErase();
+    void startErase();
+    void finishErase();
+
+    /// Passa alla foto successiva (1) o precedente (-1). Dopo l'ultima torna alla prima.
     void go(int step);
     bool photoReady() const { return shown_; }
 
     void showMessage(const char* text);
     void showCaption();
+    void setCaptionHidden(bool hidden);
     void redraw();
 
     int readFingers(TouchPoint (&points)[2]) const;
@@ -67,6 +78,8 @@ private:
     std::shared_ptr<Scan> scan_;  ///< Ricerca in corso.
     std::shared_ptr<Scan> card_;  ///< Ultima ricerca riuscita.
     std::shared_ptr<Load> load_;
+    std::shared_ptr<Erase> erase_;  ///< Eliminazione in corso.
+    std::string asked_;             ///< Foto di cui si chiede conferma.
     bool shown_ = false;     ///< La foto di load_ è pronta e visibile.
     bool reported_ = false;  ///< L'esito di load_ è già stato gestito.
     size_t index_ = 0;
@@ -74,6 +87,9 @@ private:
 
     lv_obj_t* canvas_ = nullptr;
     lv_obj_t* caption_ = nullptr;
+    lv_obj_t* trash_ = nullptr;
+    lv_obj_t* confirmation_ = nullptr;
+    lv_obj_t* question_ = nullptr;
     lv_obj_t* message_ = nullptr;
     std::unique_ptr<uint16_t[]> pixels_;
     int width_ = 0, height_ = 0;
