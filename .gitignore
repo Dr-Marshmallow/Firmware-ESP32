@@ -16,3 +16,6 @@ companion/dist/
 # Pagina per provare il firmware
 web/build/
 web/dist/
+
+# Video di presentazione, solo sul PC
+/video/
