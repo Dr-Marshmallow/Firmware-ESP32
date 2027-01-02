@@ -2,6 +2,7 @@
 
 #include <unity.h>
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -60,6 +61,29 @@ void test_history_keeps_the_last_three_minutes() {
     TEST_ASSERT_FLOAT_WITHIN(0.5F, 80, meter.history(0));
     TEST_ASSERT_FLOAT_WITHIN(0.5F, 90, meter.history(SoundMeter::kHistorySeconds - 1));
 }
+
+void test_completed_groups_never_change() {
+    SoundMeter meter(kFullScale);
+    play(meter, 1000, -60, 0.5);
+    TEST_ASSERT_EQUAL_FLOAT(0, meter.historyPeak(0, 5));
+    std::vector<float> previous;
+    for (size_t second = 0; second < 200; ++second) {
+        play(meter, 1000, -60 + static_cast<double>(second * 7 % 31), 1);
+        std::vector<float> peaks;
+        for (size_t group = 0; group < 36; ++group) {
+            const float peak = meter.historyPeak(group, 5);
+            if (peak == 0) break;
+            peaks.push_back(peak);
+        }
+        TEST_ASSERT_EQUAL(std::min<size_t>(second / 5 + 1, 36), peaks.size());
+        // Ogni cinque secondi le barre scorrono di un posto; negli altri cambia solo la prima.
+        const size_t shift = second % 5 == 0 ? 1 : 0;
+        for (size_t group = 1; group < peaks.size(); ++group) {
+            TEST_ASSERT_EQUAL_FLOAT(previous[group - shift], peaks[group]);
+        }
+        previous = peaks;
+    }
+}
 }  // namespace
 
 void setUp() {}
@@ -70,5 +94,6 @@ int main() {
     RUN_TEST(test_level_of_a_reference_tone);
     RUN_TEST(test_a_weighting_matches_the_standard);
     RUN_TEST(test_history_keeps_the_last_three_minutes);
+    RUN_TEST(test_completed_groups_never_change);
     return UNITY_END();
 }

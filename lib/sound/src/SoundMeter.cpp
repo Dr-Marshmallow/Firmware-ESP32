@@ -79,3 +79,16 @@ float SoundMeter::toLevel(double meanSquare) const {
 float SoundMeter::history(size_t index) const {
     return history_[(historyNext_ + kHistorySeconds - historySize_ + index) % kHistorySeconds];
 }
+
+float SoundMeter::historyPeak(size_t group, size_t seconds) const {
+    if (historySize_ == 0) return 0;
+    // I confini si contano dall'inizio della misura, non dall'ultimo secondo.
+    const size_t current = (historyRevision_ - 1) % seconds + 1;
+    const size_t newest = group == 0 ? 0 : current + (group - 1) * seconds;
+    const size_t end = std::min(current + group * seconds, historySize_);
+    float peak = 0;
+    for (size_t age = newest; age < end; ++age) {
+        peak = std::max(peak, history(historySize_ - 1 - age));
+    }
+    return peak;
+}

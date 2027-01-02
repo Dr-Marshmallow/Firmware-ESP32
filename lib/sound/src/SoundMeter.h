@@ -32,6 +32,11 @@ public:
     /// Livello medio di un secondo: 0 è il più vecchio.
     float history(size_t index) const;
 
+    /// Livello più alto di un gruppo di `seconds` secondi consecutivi: 0 è quello in corso, che
+    /// può ancora crescere. I gruppi completi non cambiano più, scorrono soltanto.
+    /// Restituisce 0 se il gruppo non c'è.
+    float historyPeak(size_t group, size_t seconds) const;
+
     /// Aumentano a ogni nuovo valore di current() e di history().
     uint32_t currentRevision() const { return currentRevision_; }
     uint32_t historyRevision() const { return historyRevision_; }

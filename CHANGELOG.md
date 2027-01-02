@@ -5,12 +5,16 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
-Si aggiorna solo il programma per Windows.
+Si aggiornano la scheda e il programma per Windows.
 
 ### Modificato
 
 - **Fotocamera**: le foto sono al massimo di 1280×720 pixel e più compresse. Pesano circa un terzo di
   prima, così si salvano e si aprono più in fretta.
+
+### Corretto
+
+- **Fonometro**: negli stili Mosaico e Tascabile le barre già disegnate non cambiano più altezza.
 
 ## [0.10.1] - 2027-01-02
 

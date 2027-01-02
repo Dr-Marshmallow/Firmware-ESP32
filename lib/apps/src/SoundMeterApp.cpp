@@ -110,11 +110,9 @@ void SoundMeterApp::drawPlot(lv_layer_t* layer) const {
     };
     if (skin.barPlot()) {
         constexpr int kBars = kSeconds / kBarSeconds;
-        for (int bar = 0; bar < kBars && bar * kBarSeconds < size; ++bar) {
-            float level = 0;
-            for (int i = bar * kBarSeconds; i < std::min((bar + 1) * kBarSeconds, size); ++i) {
-                level = std::max(level, meter_->history(static_cast<size_t>(size - 1 - i)));
-            }
+        for (int bar = 0; bar < kBars; ++bar) {
+            const float level = meter_->historyPeak(static_cast<size_t>(bar), kBarSeconds);
+            if (level == 0) break;
             const int32_t right = area.x2 - width * bar / kBars;
             const int32_t left = area.x2 - width * (bar + 1) / kBars + 2;
             ui::drawBox(layer, {left, static_cast<int32_t>(yOf(level)), right, area.y2},
