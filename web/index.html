@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prova il firmware ESP32 nel browser</title>
+<meta name="description" content="Il firmware per la Freenove ESP32-S3 Display da 2,8 pollici, da provare nel browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='5' y='2' width='14' height='20' rx='2' fill='%23145a73'/%3E%3Crect x='7' y='5' width='10' height='14' fill='%23f6c643'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Prova il firmware</h1>
+  <p>È il firmware vero della scheda <strong>Freenove ESP32-S3 da 2,8"</strong>, che gira nel browser.
+    Usa lo schermo con il mouse o con il dito.</p>
+</header>
+
+<main>
+  <div id="stage">
+    <div id="board">
+      <span id="led" title="LED RGB della scheda"></span>
+      <div id="glass">
+        <canvas id="screen" width="240" height="320" aria-label="Schermo della scheda"></canvas>
+        <p id="loading">Caricamento...</p>
+      </div>
+    </div>
+  </div>
+
+  <aside>
+    <section>
+      <h2>PC finto</h2>
+      <p>Riceve i comandi di <strong>PC Deck</strong>. I suoi dati sono inventati: il tuo computer non
+        viene letto né comandato.</p>
+      <div id="desktop">
+        <div id="window"><b id="app">Blocco note</b><div><pre id="text"></pre></div></div>
+        <span id="volume"></span>
+        <svg id="pointer" viewBox="0 0 12 18" aria-hidden="true"><path d="M1 1v14l3.5-3.300 2.300 5.300 2.300-1-2.300-5.200H11.500z" fill="#fff" stroke="#111"/></svg>
+      </div>
+      <p id="event" role="status">In attesa di comandi</p>
+      <label><input type="checkbox" id="connected" checked> PC collegato</label>
+    </section>
+
+    <section>
+      <h2>Che cosa è simulato</h2>
+      <ul>
+        <li><strong>Fotocamera</strong>: inquadra una scena disegnata, non la tua webcam.</li>
+        <li><strong>SD card</strong>: contiene foto di esempio. Quelle scattate spariscono chiudendo la
+          pagina.</li>
+        <li><strong>Fonometro</strong>: misura un rumore inventato, non il tuo microfono.</li>
+        <li><strong>Piano</strong>: suona davvero, dalle casse del tuo dispositivo.</li>
+      </ul>
+      <label><input type="checkbox" id="card" checked> Scheda SD inserita</label>
+    </section>
+
+    <section>
+      <h2>Suggerimenti</h2>
+      <ul>
+        <li>In <strong>Impostazioni</strong> puoi cambiare stile e orientamento.</li>
+        <li class="mouse">Tieni premuto <kbd>Maiusc</kbd> per appoggiare un secondo dito: serve per gli
+          accordi del <strong>Piano</strong>, per scorrere e per il clic destro del trackpad.</li>
+        <li>Nelle foto, un doppio tocco ingrandisce.</li>
+      </ul>
+      <p>Impostazioni, record e partite restano solo in questo browser.</p>
+      <button id="reset" type="button">Cancella i dati e riavvia</button>
+    </section>
+  </aside>
+</main>
+
+<footer>
+  <a href="https://github.com/Dr-Marshmallow/Firmware-ESP32">Codice e istruzioni su GitHub</a>
+  <a href="licenze.txt">Licenze</a>
+</footer>
+
+<script src="simulator.js"></script>
+<script src="firmware.js"></script>
+</body>
+</html>

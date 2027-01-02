@@ -4,6 +4,12 @@ Firmware modulare per la scheda **Freenove FNK0104B**: ESP32-S3 con display IPS 
 touch capacitivo. Dalla schermata principale si aprono le applicazioni, e aggiungerne una
 richiede solo una classe e una riga nel registro.
 
+## TRY ME
+
+**[Prova il firmware nel browser](https://dr-marshmallow.github.io/Firmware-ESP32/)**, senza scheda e
+senza installare nulla, dal computer o dal telefono. L'interfaccia è quella vera; PC, webcam, scheda SD
+e microfono sono simulati con dati inventati, e il tuo computer non viene letto né comandato.
+
 ## Applicazioni
 
 | App | Funzione |
@@ -236,6 +242,7 @@ lib/sound/         calcolo dei decibel, storia del fonometro e suono del pianofo
 lib/hal/           interfaccia verso l'hardware e impostazioni
 lib/pc_link/       collegamento con il PC
 companion/         programma per Windows
+web/               pagina per provare il firmware nel browser
 test/              test eseguiti sul PC
 tools/             script di build, generatori della grafica e delle immagini
 docs/              documentazione
@@ -249,13 +256,15 @@ Guide:
 - [Aggiungere uno screen saver](docs/nuovo-screen-saver.md)
 - [Hardware e piedinatura](docs/hardware.md)
 - [Protocollo tra scheda e PC](docs/protocollo-pc-deck.md)
+- [Pagina per provare il firmware](docs/simulatore.md)
 
 ## Sviluppo
 
 - `main` contiene solo codice che compila e supera i test. Ogni novità nasce in un ramo
   `feature/…` o `fix/…`.
 - I messaggi dei commit seguono [Conventional Commits](https://www.conventionalcommits.org/it/).
-- A ogni push GitHub Actions compila firmware e programma per Windows ed esegue tutti i test.
+- A ogni push GitHub Actions compila firmware e programma per Windows, esegue tutti i test e
+  aggiorna la pagina di prova.
 - Le versioni seguono il [versionamento semantico](https://semver.org/lang/it/) e sono
   mostrate dal firmware in **Impostazioni > Sistema**.
 - Password e chiavi non vanno mai nel repository.

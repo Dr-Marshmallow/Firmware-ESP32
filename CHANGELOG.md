@@ -5,6 +5,11 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+### Aggiunto
+
+- Pagina web per [provare il firmware nel browser](https://dr-marshmallow.github.io/Firmware-ESP32/),
+  senza scheda. PC, webcam, scheda SD e microfono sono simulati.
+
 ## [0.12.0] - 2027-01-02
 
 Si aggiorna solo la scheda.

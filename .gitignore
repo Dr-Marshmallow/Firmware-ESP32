@@ -12,3 +12,7 @@ companion/config.toml
 __pycache__/
 companion/build/
 companion/dist/
+
+# Pagina per provare il firmware
+web/build/
+web/dist/

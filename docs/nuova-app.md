@@ -65,7 +65,8 @@ Il test `test_ui` apre e chiude da solo ogni app registrata.
   lavoro lungo va in `Hal::runInBackground()`: non deve chiamare LVGL e può finire dopo la
   chiusura dell'app, quindi i suoi dati vanno condivisi con `shared_ptr`, come in `SdCardApp`.
 - **Usa i servizi di `AppContext`**, non i driver: l'app resta provabile sul PC. Se manca
-  una funzione hardware, aggiungila a `Hal`, a `DeviceHal` e a `FakeHal`.
+  una funzione hardware, aggiungila a `Hal`, a `DeviceHal`, a `FakeHal` e a
+  `WebHal` in `web/main.cpp`, che serve alla [pagina di prova](simulatore.md).
 - L'app esiste solo mentre è aperta. Ciò che deve continuare a funzionare in sottofondo è
   un servizio di `AppContext`, come `PcLink`.
 - **Prevedi le due orientazioni**: usa larghezze in percentuale o `ui::gridItemWidth()` e, se
