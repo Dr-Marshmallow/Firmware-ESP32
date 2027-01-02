@@ -90,8 +90,8 @@ public:
 
         if (isLandscape()) {
             // Tre colonne: il primo riquadro occupa due righe.
-            static constexpr int32_t kLeft[] = {0, 111, 228};
-            static constexpr int32_t kWidth[] = {108, 114, 92};
+            static constexpr int32_t kLeft[] = {0, 109, 207};
+            static constexpr int32_t kWidth[] = {106, 95, 113};
             const int32_t rows = LV_MAX((static_cast<int32_t>(count) + 3) / 3, 2);
             const int32_t height =
                 LV_MAX((screenHeight() - metrics.header - kGap * (rows - 1)) / rows, kMinRow);
