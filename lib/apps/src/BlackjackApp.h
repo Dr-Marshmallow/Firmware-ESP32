@@ -18,8 +18,24 @@ public:
     void onStop() override;
 
 private:
+    /// La carta che sta andando dal mazzo al suo posto: l'ultima di `hand`.
+    struct Flight {
+        const Hand* hand = nullptr;
+        uint32_t elapsedMs = 0;
+    };
+
+    void startFlight();
+    void advanceFlight(uint32_t elapsedMs);
+    lv_area_t flightArea() const;
+    lv_point_t cardPlace(const Hand& hand, size_t index) const;
+    int total(const Hand& hand) const;
+
     void refresh();
+    void showHands();
+    void showMessage();
+    void showButtons();
     void saveChips();
+    void drawHand(lv_layer_t* layer, const Hand& hand) const;
     void drawTable(lv_event_t* event) const;
 
     static void onDraw(lv_event_t* event);
@@ -29,11 +45,15 @@ private:
     int32_t savedChips_;
     Blackjack game_;
     uint32_t lastTickMs_ = 0;
+    uint32_t overMs_ = 0;  ///< Da quanto è finita la mano.
+    size_t dealerCards_ = 0;
+    std::array<size_t, Blackjack::kMaxHands> playerCards_{};
+    Flight flight_;
 
     lv_obj_t* table_ = nullptr;
     lv_obj_t* dealerLabel_ = nullptr;
-    lv_obj_t* playerLabel_ = nullptr;
+    std::array<lv_obj_t*, Blackjack::kMaxHands> playerLabels_{};
     lv_obj_t* message_ = nullptr;
     lv_obj_t* chipsLabel_ = nullptr;
-    std::array<lv_obj_t*, 3> buttons_{};
+    std::array<lv_obj_t*, 4> buttons_{};
 };

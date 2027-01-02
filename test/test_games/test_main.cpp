@@ -246,6 +246,11 @@ void test_touching_a_satisfied_number_opens_its_neighbours() {
 
 // --- Blackjack ---------------------------------------------------------------------------
 
+/// Fa arrivare le carte finché non serve una scelta.
+void waitCards(Blackjack& game) {
+    while (game.phase() == Blackjack::Phase::Dealing) game.update(Blackjack::kCardMs);
+}
+
 /// Mano con carte decise: tu, banco, tu, banco, poi le successive.
 Blackjack dealt(std::initializer_list<int> ranks, int chips = 100) {
     Blackjack game(1, chips);
@@ -254,12 +259,97 @@ Blackjack dealt(std::initializer_list<int> ranks, int chips = 100) {
     for (const int rank : ranks) cards[count++] = {static_cast<uint8_t>(rank), Card::Spades};
     game.stack(cards.data(), count);
     game.deal();
+    waitCards(game);
     return game;
 }
 
 void finishDealer(Blackjack& game) {
     for (int i = 0; i < 20; ++i) game.update(Blackjack::kDealerMs);
+    TEST_ASSERT_TRUE(game.phase() == Blackjack::Phase::Over);
+}
+
+void test_cards_are_dealt_one_at_a_time() {
+    Blackjack game(1, 100);
+    game.deal();
+    TEST_ASSERT_EQUAL(0, game.player().size());
+    for (size_t cards = 1; cards <= 4; ++cards) {
+        game.hit();  // Non è ancora il momento.
+        game.update(Blackjack::kCardMs - 1);
+        TEST_ASSERT_EQUAL(cards - 1, game.player().size() + game.dealer().size());
+        game.update(1);
+        TEST_ASSERT_EQUAL((cards + 1) / 2, game.player().size());
+        TEST_ASSERT_EQUAL(cards / 2, game.dealer().size());
+        TEST_ASSERT_TRUE(game.phase() == Blackjack::Phase::Dealing);
+    }
+}
+
+void test_finished_hand_stays_until_the_next_one() {
+    Blackjack game = dealt({10, 10, 9, 8});
+    game.stand();
+    finishDealer(game);
+    TEST_ASSERT_EQUAL(10, game.won());
+    game.deal();
+    game.changeBet(10);
+    TEST_ASSERT_TRUE(game.phase() == Blackjack::Phase::Over);
+    TEST_ASSERT_EQUAL(2, game.player().size());
+    game.nextHand();
     TEST_ASSERT_TRUE(game.phase() == Blackjack::Phase::Betting);
+    TEST_ASSERT_EQUAL(0, game.player().size());
+    TEST_ASSERT_EQUAL(10, game.bet());
+}
+
+void test_split_plays_two_hands() {
+    // 8 e 8: la prima diventa 18, la seconda sballa; il banco ha 17.
+    Blackjack game = dealt({8, 10, 8, 7, 10, 6, 9});
+    TEST_ASSERT_TRUE(game.canSplit());
+    game.split();
+    TEST_ASSERT_EQUAL(80, game.chips());
+    TEST_ASSERT_EQUAL(20, game.bet());
+    TEST_ASSERT_EQUAL(1, game.player(1).size());
+    waitCards(game);
+    TEST_ASSERT_EQUAL(18, game.player(0).total());
+    TEST_ASSERT_FALSE(game.canSplit());
+    game.stand();
+    waitCards(game);
+    TEST_ASSERT_EQUAL(1, game.activeHand());
+    TEST_ASSERT_EQUAL(14, game.player(1).total());
+    game.hit();
+    waitCards(game);
+    TEST_ASSERT_TRUE(game.phase() == Blackjack::Phase::Dealer);
+    finishDealer(game);
+    TEST_ASSERT_TRUE(game.result(0) == Blackjack::Result::Win);
+    TEST_ASSERT_TRUE(game.result(1) == Blackjack::Result::Bust);
+    TEST_ASSERT_EQUAL(0, game.won());
+    TEST_ASSERT_EQUAL(100, game.chips());
+
+    // Una mano divisa si può raddoppiare; l'altra resta com'è.
+    game = dealt({5, 10, 5, 7, 6, 10, 13});
+    game.split();
+    waitCards(game);
+    game.doubleDown();
+    waitCards(game);
+    game.stand();
+    finishDealer(game);
+    TEST_ASSERT_TRUE(game.result(0) == Blackjack::Result::Win);
+    TEST_ASSERT_TRUE(game.result(1) == Blackjack::Result::Lose);
+    TEST_ASSERT_EQUAL(110, game.chips());
+}
+
+void test_split_needs_a_pair_and_enough_chips() {
+    TEST_ASSERT_FALSE(dealt({8, 10, 9, 7}).canSplit());
+    TEST_ASSERT_TRUE(dealt({10, 10, 13, 7}).canSplit());  // Le figure valgono tutte 10.
+    TEST_ASSERT_FALSE(dealt({8, 10, 8, 7}, 15).canSplit());
+}
+
+void test_split_aces_take_one_card_and_pay_even() {
+    Blackjack game = dealt({1, 10, 1, 7, 13, 5});
+    game.split();
+    waitCards(game);
+    TEST_ASSERT_TRUE(game.phase() == Blackjack::Phase::Dealer);
+    finishDealer(game);
+    TEST_ASSERT_TRUE(game.result(0) == Blackjack::Result::Win);  // 21, ma non è un blackjack.
+    TEST_ASSERT_TRUE(game.result(1) == Blackjack::Result::Lose);
+    TEST_ASSERT_EQUAL(100, game.chips());
 }
 
 void test_aces_count_one_or_eleven() {
@@ -305,6 +395,8 @@ void test_dealer_draws_to_seventeen() {
 void test_going_over_twenty_one_loses_at_once() {
     Blackjack game = dealt({10, 10, 6, 7, 10});
     game.hit();
+    waitCards(game);
+    TEST_ASSERT_TRUE(game.phase() == Blackjack::Phase::Over);
     TEST_ASSERT_TRUE(game.result() == Blackjack::Result::Bust);
     TEST_ASSERT_EQUAL(90, game.chips());
 }
@@ -315,10 +407,12 @@ void test_double_down_doubles_only_this_hand() {
     game.doubleDown();
     finishDealer(game);
     TEST_ASSERT_EQUAL(120, game.chips());
+    game.nextHand();
     TEST_ASSERT_EQUAL(10, game.bet());
     // Raddoppiando e sballando si perde tutto.
     game = dealt({10, 10, 6, 7, 10});
     game.doubleDown();
+    waitCards(game);
     TEST_ASSERT_TRUE(game.result() == Blackjack::Result::Bust);
     TEST_ASSERT_EQUAL(80, game.chips());
 }
@@ -343,14 +437,18 @@ void test_random_hands_always_end() {
     for (int hand = 0; hand < 20000; ++hand) {
         game.changeBet(static_cast<int>(random() % 5) * 10 - 20);
         game.deal();
+        waitCards(game);
         while (game.phase() == Blackjack::Phase::Player) {
-            switch (random() % 4) {
+            switch (random() % 5) {
                 case 0: game.stand(); break;
                 case 1: game.doubleDown(); break;
+                case 2: game.split(); break;
                 default: game.hit();
             }
+            waitCards(game);
         }
-        finishDealer(game);
+        if (game.phase() != Blackjack::Phase::Betting) finishDealer(game);
+        game.nextHand();
         TEST_ASSERT_GREATER_OR_EQUAL(0, game.chips());
     }
 }
@@ -362,6 +460,11 @@ int main() {
     RUN_TEST(test_flags_protect_and_flowers_lose);
     RUN_TEST(test_touching_a_satisfied_number_opens_its_neighbours);
     RUN_TEST(test_aces_count_one_or_eleven);
+    RUN_TEST(test_cards_are_dealt_one_at_a_time);
+    RUN_TEST(test_finished_hand_stays_until_the_next_one);
+    RUN_TEST(test_split_plays_two_hands);
+    RUN_TEST(test_split_needs_a_pair_and_enough_chips);
+    RUN_TEST(test_split_aces_take_one_card_and_pay_even);
     RUN_TEST(test_blackjack_pays_three_to_two);
     RUN_TEST(test_dealer_draws_to_seventeen);
     RUN_TEST(test_going_over_twenty_one_loses_at_once);

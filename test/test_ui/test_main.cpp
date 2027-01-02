@@ -876,26 +876,48 @@ void test_blackjack_plays_and_remembers_the_chips() {
     TEST_ASSERT_NOT_NULL(findLabel("Gettoni: 250   Puntata: 10"));
     tapLabel("+ 10");
     TEST_ASSERT_NOT_NULL(findLabel("Puntata: 20"));
-    bool pictured = false;
+    const auto shown = [](const char* text) {
+        lv_obj_t* label = findLabel(text);
+        return label && isShown(label) &&
+               !lv_obj_has_state(lv_obj_get_parent(label), LV_STATE_DISABLED);
+    };
+    snapshot("blackjack-bet");
     bool saved = false;  // Dopo più mani i gettoni possono tornare quelli iniziali.
-    for (int hand = 0; hand < 8; ++hand) {
+    bool divided = false;
+    // Si gioca finché capita una coppia da dividere.
+    for (int hand = 0; hand < 150 && !(divided && hand >= 8); ++hand) {
         tapLabel("Gioca");
-        // Con un blackjack la mano finisce subito.
-        if (!findLabel("Carta")) continue;
-        tapLabel("Carta");
-        if (findLabel("Carta") && !pictured) {
-            snapshot("blackjack");
-            pictured = true;
+        TEST_ASSERT_FALSE(shown("Carta"));
+        run(1300);
+        if (hand == 0) snapshot("blackjack-dealing");
+        run(1500);
+        const bool split = shown("Dividi");
+        if (split) {
+            if (!divided) snapshot("blackjack-pair");
+            tapLabel("Dividi");
+            run(1000);
+            if (!divided) snapshot("blackjack-split");
+        } else if (shown("Carta")) {
+            tapLabel("Carta");
+            run(1000);
+            if (hand < 4) snapshot("blackjack");
         }
-        if (findLabel("Stai")) tapLabel("Stai");
-        run(8000);
+        while (!findLabel("Nuova mano") || !shown("Nuova mano")) {
+            if (shown("Stai")) tapLabel("Stai");
+            run(100);
+        }
         TEST_ASSERT_NOT_NULL(findLabel("Banco: "));
         saved = saved || hal.stored["bj-chips"] != 250;
         const std::string chips = "Gettoni: " + std::to_string(hal.stored["bj-chips"]) + " ";
         TEST_ASSERT_NOT_NULL(findLabel(chips.c_str()));
-        if (hand == 2) snapshot("blackjack-over");
+        snapshot(split ? "blackjack-split-over" : "blackjack-over");
+        divided = divided || split;
+        tapLabel("Nuova mano");
+        TEST_ASSERT_NULL(findLabel("Banco: "));
         if (findLabel("Ricomincia")) tapLabel("Ricomincia");
+        TEST_ASSERT_NOT_NULL(findLabel("Fai la tua puntata"));
     }
+    TEST_ASSERT_TRUE(divided);
     tapBack();
     TEST_ASSERT_NOT_NULL(findLabel("Blackjack"));
     TEST_ASSERT_TRUE(saved);

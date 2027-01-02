@@ -147,7 +147,7 @@ Il tasto Indietro torna all'elenco dei giochi e chiude la partita.
 |---|---|
 | **Tetris** | Pulsanti per spostare, abbassare, ruotare e far cadere il pezzo. Spostamento e discesa si ripetono tenendo premuto. |
 | **Prato fiorito** | Un tocco scopre una casella, un tocco lungo mette una bandierina. Con **Bandierina** attivo basta un tocco breve. Toccando un numero con tutte le sue bandierine si scoprono le caselle vicine. |
-| **Blackjack** | Scegli la puntata e premi **Gioca**. I gettoni sono finti, si parte da 100. Il banco si ferma a 17 e il blackjack paga 3 a 2; non si dividono le coppie. |
+| **Blackjack** | Scegli la puntata e premi **Gioca**. I gettoni sono finti, si parte da 100. Il banco si ferma a 17 e il blackjack paga 3 a 2. Con due carte dello stesso valore compare **Dividi**: giochi due mani, ognuna con la stessa puntata. Si divide una volta sola, e agli assi divisi spetta una carta ciascuno. A fine partita il risultato resta sul tavolo finché non premi **Nuova mano**. |
 
 ## Installare una versione pronta
 

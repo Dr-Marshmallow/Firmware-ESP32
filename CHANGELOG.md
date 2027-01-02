@@ -5,6 +5,17 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+Si aggiorna solo la scheda: il programma per Windows non cambia.
+
+### Aggiunto
+
+- **Blackjack**: **Dividi** separa una coppia in due mani, ognuna con la sua puntata.
+
+### Modificato
+
+- **Blackjack**: le carte arrivano dal mazzo una alla volta. A fine partita una fascia colorata mostra
+  il risultato e i gettoni vinti o persi, e la partita successiva inizia con **Nuova mano**.
+
 ## [0.8.0] - 2027-01-02
 
 Si aggiorna solo la scheda: il programma per Windows non cambia.

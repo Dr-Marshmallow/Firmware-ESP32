@@ -23,6 +23,7 @@ struct GameLook {
     uint32_t card, cardBorder, red, black, back, backBorder;
     int32_t cardRadius, cardBorderWidth;
     bool hollowRed;  ///< Semi rossi disegnati col solo contorno.
+    uint32_t win, lose, push, onResult;  ///< Fondo e testo del risultato.
 };
 
 /// Quello dello stile in uso.
