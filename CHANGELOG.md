@@ -5,6 +5,8 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+## [0.11.0] - 2027-01-02
+
 Si aggiornano la scheda e il programma per Windows.
 
 ### Modificato
