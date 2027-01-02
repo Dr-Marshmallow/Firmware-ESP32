@@ -22,6 +22,11 @@ Si aggiornano la scheda e il programma per Windows.
 - Pagina web per [provare il firmware nel browser](https://dr-marshmallow.github.io/Firmware-ESP32/),
   senza scheda. PC, webcam, scheda SD e microfono sono simulati.
 
+### Rimosso
+
+- La sezione **Screen saver** della schermata principale: gli screen saver si scelgono in
+  **Impostazioni > Riposo** e partono da soli.
+
 ## [0.12.0] - 2027-01-02
 
 Si aggiorna solo la scheda.

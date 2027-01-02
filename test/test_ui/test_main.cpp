@@ -510,7 +510,7 @@ void test_main_pages_fit_without_scrolling() {
         tapBack();
     }
     tapBack();
-    for (const char* page : {"LED", "Fonometro", "Piano", "Giochi", "Screen saver"}) {
+    for (const char* page : {"LED", "Fonometro", "Piano", "Giochi"}) {
         tapLabel(page);
         checkFits();
         tapBack();
@@ -962,33 +962,45 @@ void test_sd_card_browses_and_zooms_photos() {
     hal.sdCard = nullptr;
 }
 
+/// Passa il tempo senza che nessuno tocchi lo schermo.
+void leaveAlone(uint32_t minutes) {
+    now += minutes * 60 * 1000;
+    run(200);
+}
+
 void test_screen_savers_fill_the_screen_until_touched() {
-    tapLabel("Screen saver");
+    tapLabel("LED");
     for (size_t i = 0; i < kScreenSaverCount; ++i) {
-        lv_obj_t* choice = findLabel(kScreenSavers[i].name);
-        TEST_ASSERT_NOT_NULL(choice);
         const int headerPixel = 5 * screenWidth() + 120;
         const uint16_t header = frame[headerPixel];
-        tapLabel(kScreenSavers[i].name);
+        Rest rest;
+        rest.waitMinutes = 5;
+        rest.saver = static_cast<uint8_t>(i);
+        settings.saveRest(rest);
+        leaveAlone(5);
         run(3000);
         snapshot(("screen-saver-" + std::to_string(i)).c_str());
-        lv_obj_t* canvas = lv_obj_get_child(lv_screen_active(), -1);
-        TEST_ASSERT_FALSE(lv_obj_is_hidden(canvas));
+        lv_obj_t* canvas = canvasOnTop();
+        TEST_ASSERT_NOT_NULL_MESSAGE(canvas, kScreenSavers[i].name);
         TEST_ASSERT_EQUAL(screenWidth(), lv_obj_get_width(canvas));
         TEST_ASSERT_EQUAL(screenHeight(), lv_obj_get_height(canvas));
 
         // Il tocco sopra al tasto Indietro chiude lo screen saver, non l'app.
         tapBack();
-        TEST_ASSERT_TRUE(lv_obj_is_hidden(canvas));
+        TEST_ASSERT_NULL(canvasOnTop());
         TEST_ASSERT_NOT_NULL(apps.current());
         TEST_ASSERT_EQUAL_HEX16(header, frame[headerPixel]);
     }
 }
 
-/// Passa il tempo senza che nessuno tocchi lo schermo.
-void leaveAlone(uint32_t minutes) {
-    now += minutes * 60 * 1000;
-    run(200);
+/// In Impostazioni > Riposo si può scegliere ogni screen saver.
+void test_every_screen_saver_can_be_chosen() {
+    tapLabel("Impostazioni");
+    tapLabel("Riposo");
+    for (size_t i = 0; i < kScreenSaverCount; ++i) {
+        tapLabel(kScreenSavers[i].name);
+        TEST_ASSERT_EQUAL(i, settings.rest().saver);
+    }
 }
 
 /// Il riposo si sceglie nelle impostazioni, parte in ogni app e restituisce la stessa schermata.
@@ -1155,8 +1167,12 @@ void test_claude_alert_blinks_until_touched() {
 }
 
 void test_app_can_close_while_a_screen_saver_runs() {
-    tapLabel("Screen saver");
-    tapLabel(kScreenSavers[0].name);
+    Rest rest;
+    rest.waitMinutes = 5;
+    settings.saveRest(rest);
+    tapLabel("LED");
+    leaveAlone(5);
+    TEST_ASSERT_NOT_NULL(canvasOnTop());
     apps.close();
     run(200);
     TEST_ASSERT_NULL(apps.current());
@@ -1364,6 +1380,7 @@ void runAll() {
     RUN_TEST(test_every_orientation_can_be_chosen_directly);
     RUN_TEST(test_style_is_chosen_from_settings);
     RUN_TEST(test_screen_savers_fill_the_screen_until_touched);
+    RUN_TEST(test_every_screen_saver_can_be_chosen);
     RUN_TEST(test_app_can_close_while_a_screen_saver_runs);
     RUN_TEST(test_rest_waits_for_what_is_in_use);
 }

@@ -21,10 +21,9 @@ lv_color_t lineColor(const char* appId) {
         uint32_t color;
     };
     static constexpr Line kLines[] = {
-        {"pc-deck", 0x0B57C2},  {"screen-saver", 0x00705F}, {"games", 0xB01657},
-        {"settings", 0x48515E}, {"led", 0xB84A00},          {"sd-card", 0x6338AE},
-        {"camera", 0x006F92},   {"sound-meter", 0x7A4A21},
-        {"piano", 0xB3152B},
+        {"pc-deck", 0x0B57C2}, {"games", 0xB01657},   {"settings", 0x48515E},
+        {"led", 0xB84A00},     {"sd-card", 0x6338AE}, {"camera", 0x006F92},
+        {"sound-meter", 0x7A4A21}, {"piano", 0xB3152B},
     };
     for (const Line& line : kLines) {
         if (std::strcmp(line.id, appId) == 0) return lv_color_hex(line.color);
@@ -42,7 +41,7 @@ public:
                    {40, 44, 12, 6, 6}) {
         swatch[0] = kWhite;
         swatch[1] = lineColor("pc-deck");
-        swatch[2] = lineColor("screen-saver");
+        swatch[2] = lv_color_hex(0x00705F);
         swatch[3] = lineColor("games");
         sliderSymbols_ = true;
     }
@@ -145,11 +144,10 @@ public:
         lv_obj_remove_style_all(choice);
         lv_obj_set_size(choice, lv_pct(100), isLandscape() ? 42 : 54);
         lv_obj_set_style_opa(choice, LV_OPA_60, LV_STATE_PRESSED);
-        lv_obj_align(lv_obj_get_child(choice, 0), LV_ALIGN_LEFT_MID, isLandscape() ? 28 : 36, 0);
-        const bool first = index == 0 || lv_obj_get_index(choice) == 0;
+        lv_obj_align(lv_obj_get_child(choice, 0), LV_ALIGN_LEFT_MID, 36, 0);
         lv_obj_set_style_text_color(lv_obj_get_child(choice, 1), kGrey, 0);
         lv_obj_add_event_cb(choice, drawChoice, LV_EVENT_DRAW_MAIN,
-                            reinterpret_cast<void*>((first ? 1U : 0U) | (last ? 2U : 0U)));
+                            reinterpret_cast<void*>((index == 0 ? 1U : 0U) | (last ? 2U : 0U)));
         return choice;
     }
 

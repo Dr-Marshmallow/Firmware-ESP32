@@ -7,7 +7,6 @@
 #include "LedApp.h"
 #include "PcDeckApp.h"
 #include "PianoApp.h"
-#include "ScreenSaverApp.h"
 #include "SdCardApp.h"
 #include "SettingsApp.h"
 #include "SoundMeterApp.h"
@@ -15,7 +14,6 @@
 // Per aggiungere un'applicazione basta una riga qui: vedi docs/nuova-app.md.
 const AppDescriptor kApps[] = {
     {"pc-deck", "PC Deck", LV_SYMBOL_KEYBOARD, makeApp<PcDeckApp>},
-    {"screen-saver", "Screen saver", LV_SYMBOL_IMAGE, makeApp<ScreenSaverApp>},
     {"games", "Giochi", LV_SYMBOL_PLAY, makeApp<GamesApp>},
     {"settings", "Impostazioni", LV_SYMBOL_SETTINGS, makeApp<SettingsApp>},
     {"led", "LED", LV_SYMBOL_TINT, makeApp<LedApp>},

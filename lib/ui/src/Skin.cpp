@@ -74,7 +74,7 @@ const char* appSymbol(const AppDescriptor& app) {
         const char* symbol;
     };
     static constexpr Symbol kSymbols[] = {
-        {"pc-deck", UI_SYMBOL_KEYBOARD}, {"screen-saver", UI_SYMBOL_IMAGE},
+        {"pc-deck", UI_SYMBOL_KEYBOARD},
         {"games", UI_SYMBOL_GAMEPAD},    {"settings", UI_SYMBOL_SLIDERS},
         {"led", UI_SYMBOL_DROP},         {"sd-card", UI_SYMBOL_CARD},
         {"camera", UI_SYMBOL_CAMERA},    {"sound-meter", UI_SYMBOL_WAVE},
@@ -277,7 +277,7 @@ void Skin::createOrientations(lv_obj_t* parent, const char* const (&names)[4],
 
 lv_obj_t* Skin::createChoice(lv_obj_t* parent, const char* text, size_t, bool) {
     lv_obj_t* choice = lv_button_create(parent);
-    lv_obj_set_size(choice, lv_pct(100), isLandscape() ? 38 : 50);
+    lv_obj_set_size(choice, lv_pct(100), isLandscape() ? 38 : 56);
     makeSecondary(choice);
     lv_obj_t* label = lv_label_create(choice);
     lv_label_set_text(label, text);

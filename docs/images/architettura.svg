@@ -36,8 +36,8 @@
 <text x="622.5" y="144.5" class="c">AppManager apre e chiude le app, Shell disegna la schermata principale</text>
 <rect class="app" x="360" y="205" width="320" height="80" rx="7"/>
 <text x="520.0" y="233.0" class="h c">apps</text>
-<text x="520.0" y="251.0" class="c">PC Deck, Screen saver, Giochi,</text>
-<text x="520.0" y="268.0" class="c">Impostazioni, Sistema, Test schermo</text>
+<text x="520.0" y="251.0" class="c">PC Deck, Giochi, LED, SD card,</text>
+<text x="520.0" y="268.0" class="c">Fotocamera, Piano, Impostazioni</text>
 <rect class="app" x="700" y="190" width="150" height="50" rx="7"/>
 <text x="775" y="211" class="h c">screensavers</text>
 <text x="775" y="229" class="c">scene animate</text>

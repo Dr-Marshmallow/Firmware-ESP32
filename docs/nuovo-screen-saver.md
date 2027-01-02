@@ -1,6 +1,6 @@
 # Aggiungere uno screen saver
 
-L'app **Screen saver** mostra l'elenco di `lib/screensavers`. Ogni screen saver è una classe
+**Impostazioni > Riposo** mostra l'elenco di `lib/screensavers`. Ogni screen saver è una classe
 più una riga nel registro: schermo intero, uscita con un tocco e memoria sono già gestiti.
 
 ## 1. Crea la classe

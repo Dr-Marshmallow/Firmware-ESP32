@@ -26,7 +26,7 @@ lv_color_t tileColor(const char* appId) {
         lv_color_t color;
     };
     static const Tile kTiles[] = {
-        {"pc-deck", kBlue},    {"screen-saver", kCoral}, {"games", kYellow},
+        {"pc-deck", kBlue},    {"games", kYellow},
         {"settings", kPlain},  {"led", kViolet},         {"sd-card", kGreen},
         {"camera", lv_color_hex(0xF5A35C)},              {"sound-meter", lv_color_hex(0xF0A3C0)},
         {"piano", lv_color_hex(0xC5D86D)},

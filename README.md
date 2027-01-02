@@ -15,7 +15,6 @@ e microfono sono simulati con dati inventati, e il tuo computer non viene letto 
 | App | Funzione |
 |---|---|
 | **PC Deck** | Uso di CPU, GPU e RAM, temperature e limiti di Claude; volume, luminosità e brano in riproduzione; pulsanti per applicazioni, combinazioni di tasti e azioni; avvisi di Claude Code; trackpad |
-| **Screen saver** | Acquario tropicale, caminetto, Game of Life e orologio a tutto schermo |
 | **Giochi** | Tetris, Prato fiorito e Blackjack |
 | **Impostazioni** | Stile dell'interfaccia, luminosità e orientamento del display della scheda, riposo dello schermo, calibrazione del tocco, test dello schermo, versione del firmware, memoria e batteria |
 | **LED** | Colore e intensità del LED RGB della scheda |
@@ -44,15 +43,16 @@ La scelta resta memorizzata. È manuale perché la scheda non ha un sensore di o
 
 ### Far riposare lo schermo
 
-In **Impostazioni > Riposo** scegli dopo quanti minuti senza tocchi parte uno screen saver, quale, e dopo
-quanto si spegne lo schermo. All'inizio è su **Mai**. Il primo tocco riaccende lo schermo senza premere
-nulla, e ritrovi l'app com'era.
+In **Impostazioni > Riposo** scegli uno screen saver (acquario, caminetto, Game of Life o orologio), dopo
+quanti minuti senza tocchi parte e dopo quanto si spegne lo schermo. All'inizio è su **Mai**. Il primo
+tocco riaccende lo schermo senza premere nulla, e ritrovi l'app com'era.
 
 Il riposo non parte durante una partita, una calibrazione o con **Fotocamera** e **Fonometro** aperti. Con
 la scheda Monitor di PC Deck aperta lo schermo resta acceso, se non scegli diversamente.
 
 L'ora compare nella schermata principale e nello screen saver **Orologio** dopo il collegamento al PC: la
-scheda non ha un orologio proprio. Se poi la scolleghi dal PC ma resta accesa, con la batteria, prosegue da sola.
+scheda non ha un orologio proprio. Se poi la scolleghi dal PC ma resta accesa, con la
+batteria, prosegue da sola.
 
 ### Calibrare il tocco
 
