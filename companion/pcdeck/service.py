@@ -1,6 +1,8 @@
 """Ciclo principale: collega la scheda ai controlli del PC."""
 
+import calendar
 import logging
+import queue
 import threading
 import time
 from collections.abc import Callable
@@ -11,10 +13,11 @@ import serial
 from serial.tools import list_ports
 
 from . import controls, gpu, launcher, protocol, temperature
-from .camera import Camera
+from .camera import KEEP_SECONDS, Camera
 from .claude_usage import UsageMonitor
 from .config import ConfigError, ConfigFile
 from .controls import Brightness, Mouse, Volume
+from .media import MediaMonitor
 from .transfer import Transfer
 
 log = logging.getLogger("pcdeck")
@@ -27,6 +30,8 @@ MOUSE_SECONDS = 0.5
 # Finché un pulsante è premuto la scheda lo ripete ogni mezzo secondo: se tace, si rilascia.
 HOLD_SECONDS = 2.0
 MOUSE_LIMIT = 2000  # Spostamento massimo di un messaggio.
+TIME_SECONDS = 60.0  # Tra un invio dell'ora e il successivo.
+TIME_ERROR = 2.0  # Secondi di differenza che anticipano l'invio, es. per l'ora legale.
 PREVIEW_LIMIT = 320  # Lato dello schermo della scheda.
 
 # Porta USB del firmware (seriale e unità con l'installer).
@@ -42,6 +47,7 @@ class Control:
         self.paused = False
         self.stopped = False
         self.port: str | None = None
+        self._alerts: queue.SimpleQueue[dict] = queue.SimpleQueue()
 
     @property
     def active(self) -> bool:
@@ -69,6 +75,17 @@ class Control:
         if port != self.port:
             self.port = port
             self._on_change()
+
+    def alert(self, message: dict) -> None:
+        """Avviso per la scheda. Se non è collegata si perde: più tardi non servirebbe."""
+        if self.port is not None:
+            self._alerts.put(message)
+
+    def take_alerts(self) -> list[dict]:
+        messages = []
+        while not self._alerts.empty():
+            messages.append(self._alerts.get())
+        return messages
 
     def wait(self, seconds: float | None) -> None:
         """Attende, ma torna subito se arriva un comando."""
@@ -115,6 +132,7 @@ class Service:
         control: Control | None = None,
         mouse: Mouse | None = None,
         camera: Camera | None = None,
+        media: MediaMonitor | None = None,
     ):
         self._config_file = config_file
         self._volume = volume
@@ -125,7 +143,11 @@ class Service:
         self._control = control or Control()
         self._mouse = mouse or Mouse()
         self._camera = camera or Camera()
+        self._media = media or MediaMonitor()
         self._transfer = Transfer()
+        self._camera_until = 0.0  # Fino a quando le immagini spettano alla webcam.
+        self._cover = None  # Copertina già arrivata sulla scheda.
+        self._track: dict | None = None
         self._mouse_used = -MOUSE_SECONDS
         self._last_state: dict | None = None
         psutil.cpu_percent()  # La prima lettura serve solo come riferimento.
@@ -134,6 +156,8 @@ class Service:
     def for_this_pc(cls, config_file: ConfigFile, control: Control) -> "Service":
         usage = UsageMonitor()
         usage.start()
+        media = MediaMonitor()
+        media.start()
         return cls(
             config_file,
             Volume(),
@@ -142,6 +166,7 @@ class Service:
             gpu.open_load(),
             usage,
             control,
+            media=media,
         )
 
     # Messaggi verso la scheda
@@ -172,7 +197,26 @@ class Service:
         }
 
     def apps(self) -> dict:
-        return {"t": "apps", "names": [app.name for app in self._config_file.config.apps]}
+        apps = self._config_file.config.apps
+        return {
+            "t": "apps",
+            "names": [app.name for app in apps],
+            "kinds": "".join(app.kind for app in apps),
+        }
+
+    @staticmethod
+    def time() -> dict:
+        """Ora locale, in secondi dal 1970 come se il fuso orario fosse quello di Greenwich."""
+        return {"t": "time", "v": calendar.timegm(time.localtime())}
+
+    def track(self) -> dict:
+        self._track = self._media.message()
+        return self._track
+
+    def everything(self) -> list[dict]:
+        """Ciò che la scheda deve sapere appena si collega."""
+        self._cover = None
+        return [self.time(), self.apps(), self.claude(), self.track(), self.state()]
 
     def claude(self) -> dict:
         return self._usage.message(datetime.now())
@@ -185,7 +229,7 @@ class Service:
         if kind == "hello":
             if message.get("v") != protocol.VERSION:
                 log.warning("Versione del protocollo diversa: aggiornare firmware o programma")
-            return [self.apps(), self.claude(), self.state()]
+            return self.everything()
         if kind == "volume" and value is not None:
             _attempt("volume", lambda: self._volume.set(value))
         elif kind == "brightness" and value is not None:
@@ -228,20 +272,34 @@ class Service:
             return
         width, height = (protocol.integer(message, side, PREVIEW_LIMIT) for side in ("w", "h"))
         if width and height and min(width, height) > 0:
+            if self._transfer.sending_cover:
+                self._transfer.cancel()  # Si riprende alla fine.
+            self._camera_until = time.monotonic() + KEEP_SECONDS
             self._camera.preview(width, height)
 
     def stop_camera(self) -> None:
         self._camera.stop()
+        self._camera_until = 0.0
         self._transfer.cancel()
 
     def images(self) -> list[dict]:
-        """Messaggi con le immagini della webcam: un'immagine parte quando l'altra è arrivata."""
+        """Messaggi con le immagini: una parte quando l'altra è arrivata."""
         messages = self._transfer.check()
         if (error := self._camera.take_error()) is not None:
             messages.append({"t": "camera", "error": error})
         if not self._transfer.busy and (image := self._camera.take()):
             messages += self._transfer.start(image)
+        messages += self._send_cover()
         return messages
+
+    def _send_cover(self) -> list[dict]:
+        cover = self._media.cover()
+        if self._transfer.delivered is not None and self._transfer.delivered.cover:
+            self._cover, self._transfer.delivered = self._transfer.delivered, None
+        waiting = self._transfer.busy or time.monotonic() < self._camera_until
+        if cover is None or cover is self._cover or waiting:
+            return []
+        return self._transfer.start(cover)
 
     def release_mouse(self, silence: float = 0) -> None:
         """Rilascia i pulsanti se la scheda tace da `silence` secondi."""
@@ -254,12 +312,13 @@ class Service:
             return []
         app = apps[index]
         try:
-            launcher.launch(app)
+            notice = launcher.launch(app)
         except OSError as error:
             log.error("%s non si avvia: %s", app.name, error)
-            return [{"t": "error", "text": f"{app.name} non si avvia"}]
+            failed = "non si avvia" if app.target else "non riesce"
+            return [{"t": "error", "text": f"{app.name} {failed}"}]
         log.info("Avviato %s", app.name)
-        return []
+        return [{"t": "error", "text": notice}] if notice else []
 
     # Ciclo principale
 
@@ -302,27 +361,35 @@ class Service:
 
         Solleva SerialException se la scheda viene scollegata.
         """
+        self._media.set_active(True)
         try:
             self._exchange(port)
         finally:
+            self._media.set_active(False)
             # Nessuno potrebbe più farlo.
             self.release_mouse()
             self.stop_camera()
 
     def _exchange(self, port) -> None:
-        claude = self.claude()
-        for message in (self.apps(), claude, self.state()):
+        self._control.take_alerts()
+        claude = None
+        for message in self.everything():
+            if message["t"] == "claude":
+                claude = message
             port.write(protocol.encode(message))
+        clock = self.time()["v"] - time.monotonic()  # Differenza tra l'ora e il tempo trascorso.
+        next_time = time.monotonic() + TIME_SECONDS
         buffer = b""
         next_state = time.monotonic() + STATE_SECONDS
         while self._control.active:
             buffer += port.read(max(1, port.in_waiting))
             *lines, buffer = buffer.split(b"\n")
-            buffer = buffer[-protocol.MAX_LINE:]
+            buffer = buffer[-protocol.MAX_LINE :]
             replies = []
             for message in protocol.latest(lines):
                 replies += self.handle(message)
             self.release_mouse(HOLD_SECONDS)
+            replies += self._control.take_alerts()
             replies += self.images()
 
             now = time.monotonic()
@@ -331,6 +398,12 @@ class Service:
                 if self.reload_config():
                     replies.append(self.apps())
                 replies.append(self.state())
+                moment = self.time()
+                if now >= next_time or abs(moment["v"] - now - clock) > TIME_ERROR:
+                    clock, next_time = moment["v"] - now, now + TIME_SECONDS
+                    replies.append(moment)
+                if self._media.message() != self._track:
+                    replies.append(self.track())
                 # Cambia a ogni lettura e, per il tempo che manca al reset, ogni minuto.
                 if (current := self.claude()) != claude:
                     claude = current

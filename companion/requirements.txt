@@ -9,5 +9,6 @@ winrt-Windows.Foundation.Collections==4!10.0.28000.3231
 winrt-Windows.Graphics.Imaging==4!10.0.28000.3231
 winrt-Windows.Media.Capture==4!10.0.28000.3231
 winrt-Windows.Media.Capture.Frames==4!10.0.28000.3231
+winrt-Windows.Media.Control==4!10.0.28000.3231
 winrt-Windows.Media.MediaProperties==4!10.0.28000.3231
 winrt-Windows.Storage.Streams==4!10.0.28000.3231

@@ -5,6 +5,7 @@ si leggono né si conservano credenziali.
 """
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -93,6 +94,7 @@ def query() -> str:
             timeout=_TIMEOUT_SECONDS,
             creationflags=subprocess.CREATE_NO_WINDOW,
             cwd=Path.home(),
+            env=os.environ | {"PCDECK": "1"},  # Non è una sessione da segnalare sulla scheda.
         )
         reply = json.loads(result.stdout)
     except (OSError, subprocess.TimeoutExpired, ValueError) as error:

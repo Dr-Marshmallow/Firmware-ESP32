@@ -1,6 +1,9 @@
 import base64
+import ctypes
 import hashlib
+import json
 import os
+import subprocess
 import tempfile
 import time
 import unittest
@@ -14,14 +17,22 @@ from xml.etree import ElementTree
 import serial
 
 from pcdeck import (
+    actions,
+    claude_alerts,
     claude_usage,
     config,
     controls,
+    editor,
     foreground,
     gpu,
     installer,
+    jpeg,
+    keyboard,
+    launcher,
+    media,
     protocol,
     temperature,
+    tray,
 )
 from pcdeck.camera import (
     PHOTO_BOX,
@@ -30,9 +41,9 @@ from pcdeck.camera import (
     Image,
     Webcam,
     best_format,
-    fit,
 )
 from pcdeck.service import Control, Service
+from pcdeck.text import readable
 from pcdeck.transfer import WINDOW, Transfer
 
 NOW = datetime(2026, 12, 29, 15, 24)
@@ -135,9 +146,7 @@ class ClaudeUsageTest(unittest.TestCase):
 
         monitor = claude_usage.UsageMonitor(read=fail)
         monitor.refresh()
-        self.assertEqual(
-            monitor.message(NOW), {"t": "claude", "error": "Accesso a Claude scaduto"}
-        )
+        self.assertEqual(monitor.message(NOW), {"t": "claude", "error": "Accesso a Claude scaduto"})
 
         # Con l'anno esplicito il risultato non dipende dal giorno in cui gira il test.
         usage = USAGE.replace("Dec 29,", "Dec 29, 2026,")
@@ -162,11 +171,46 @@ class ConfigTest(unittest.TestCase):
             f"[[apps]]\nname = '{'x' * 25}'\ntarget = 'a'",
             "[[apps]]\nname = 'a'\ntarget = 'a'\nargs = 'b'",
             "[[apps]]\nname = 'a'\ntarget = 'a'\n" * 13,
+            "[[apps]]\nname = 'a'\ntarget = 'a'\nkeys = 'ctrl+c'",
+            "[[apps]]\nname = 'a'\nkeys = 'ctrl+boh'",
+            "[[apps]]\nname = 'a'\nkeys = 3",
+            "[[apps]]\nname = 'a'\nkeys = ''",
+            "[[apps]]\nname = 'a'\naction = 'format'",
             "non valido",
         ]
         for text in cases:
             with self.subTest(text[:40]), self.assertRaises(config.ConfigError):
                 config.parse(text)
+
+    def test_saving_loses_nothing_and_keeps_a_copy_of_a_handwritten_file(self):
+        text = """# Commento mio
+port = "COM5"
+[[apps]]
+name = "Città \\"A\\""
+target = 'C:\\Programmi\\a b.exe'
+args = ["--x", "due parole", 'C:\\y\\']
+[[apps]]
+name = "Annulla"
+keys = "ctrl+z"
+[[apps]]
+name = "Blocca"
+action = "lock"
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            path, backup = Path(folder) / "config.toml", Path(folder) / config.BACKUP_NAME
+            path.write_text(text, encoding="utf-8")
+            before = config.load(path)
+            self.assertEqual([app.kind for app in before.apps], ["p", "k", "a"])
+            config.save(before, path)
+            self.assertEqual(config.load(path), before)
+            self.assertEqual(backup.read_text(encoding="utf-8"), text)
+            # La volta dopo il file è già di PC Deck: la copia non si perde.
+            config.save(config.Config(apps=before.apps[:1]), path)
+            self.assertEqual(backup.read_text(encoding="utf-8"), text)
+            self.assertEqual(len(config.load(path).apps), 1)
+            example = config.load(config.EXAMPLE_PATH)
+            config.save(example, path)
+            self.assertEqual(config.load(path), example)
 
     def test_updates_only_an_untouched_example(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -215,6 +259,260 @@ class ProtocolTest(unittest.TestCase):
     def test_largest_apps_message_fits_in_a_line(self):
         names = ["è" * config.MAX_NAME_LENGTH] * config.MAX_APPS
         self.assertLessEqual(len(protocol.encode({"t": "apps", "names": names})), 1023)
+
+
+class TextTest(unittest.TestCase):
+    def test_keeps_only_what_the_board_can_write(self):
+        cases = {
+            "Perché no?": "Perché no?",
+            "Don’t – “Stop”…": 'Don\'t - "Stop"...',
+            "Dvořák \U0001f3b5 live": "Dvorák live",
+            "Кино": "",
+            "東京": "",
+            "a\nb\x00c": "a b c",
+        }
+        for text, expected in cases.items():
+            self.assertEqual(readable(text, 80), expected)
+        self.assertEqual(readable("x" * 90, 20), "x" * 17 + "...")
+
+
+class KeyboardTest(unittest.TestCase):
+    def test_combinations(self):
+        self.assertEqual(keyboard.parse("S + Shift+Ctrl"), [0x11, 0x10, 0x53])
+        self.assertEqual(keyboard.parse("win"), [0x5B])
+        self.assertEqual(keyboard.parse("F12"), [0x7B])
+        self.assertEqual(keyboard.parse("alt+5"), [0x12, 0x35])
+        for text in ("", "ctrl", "ctrl+", "a+b", "ctrl+ctrl+a", "win+l", "ctrl+alt+canc", "ctrl+§"):
+            with self.subTest(text), self.assertRaises(keyboard.KeysError):
+                keyboard.parse(text)
+
+    def test_every_key_is_released_even_when_windows_refuses(self):
+        down_up = [(0x11, 0), (0x53, 0), (0x53, 2), (0x11, 2)]
+        with mock.patch("pcdeck.keyboard._send", return_value=4) as send:
+            keyboard.press("ctrl+s")
+            send.assert_called_once_with(down_up)
+        with mock.patch("pcdeck.keyboard._send", return_value=1) as send:
+            self.assertRaises(OSError, keyboard.press, "ctrl+s")
+            self.assertEqual(send.call_args.args[0], down_up[2:])
+
+    def test_event_has_the_size_windows_expects(self):
+        self.assertEqual(ctypes.sizeof(keyboard._Input), 40)
+
+    def test_ready_actions(self):
+        with (
+            mock.patch("pcdeck.actions.keyboard.press") as press,
+            mock.patch("ctypes.windll") as windll,
+        ):
+            launcher.launch(config.AppEntry("a", action="lock"))
+            windll.user32.LockWorkStation.assert_called_once_with()
+            press.assert_not_called()
+            launcher.launch(config.AppEntry("a", action="screenshot"))
+            launcher.launch(config.AppEntry("a", action="desktop"))
+            launcher.launch(config.AppEntry("a", keys="ctrl+z"))
+            self.assertEqual(
+                [call.args[0] for call in press.call_args_list],
+                ["win+maiusc+s", "win+d", "ctrl+z"],
+            )
+            windll.user32.LockWorkStation.return_value = 0
+            self.assertRaises(OSError, actions.run, "lock")
+
+
+class EditorTest(unittest.TestCase):
+    def test_list_changes(self):
+        first, second = config.AppEntry("A", "a.exe"), config.AppEntry("B", "b.exe", ("x",))
+        apps = editor.AppList((first, second))
+        self.assertEqual(apps.move(0, -1), 0)
+        self.assertEqual(apps.move(0, 1), 1)
+        self.assertEqual(apps.apps, [second, first])
+        index = apps.add()
+        self.assertEqual(apps.first_error()[0], index)
+        apps.set_kind(index, 2)
+        self.assertEqual(apps.apps[index], config.AppEntry("Blocca il PC", action="lock"))
+        apps.set_action(index, 1)
+        self.assertEqual(apps.apps[index].name, "Cattura schermo")
+        apps.set_kind(0, 0)  # Già di questo tipo: non perde nulla.
+        self.assertEqual(apps.apps[0], second)
+        apps.set_kind(0, 1)
+        self.assertEqual((apps.apps[0].name, apps.apps[0].kind), ("B", "k"))
+        self.assertIsNone(apps.first_error())
+        self.assertEqual([apps.remove(2), apps.remove(0), apps.remove(0)], [1, 0, -1])
+
+    def test_arguments_survive_the_text_field(self):
+        for arguments in ([], ["--x", "due parole"], ['con "virgolette"', "C:\\fine\\"], [""]):
+            text = subprocess.list2cmdline(arguments)
+            self.assertEqual(editor.split_arguments(text), arguments)
+
+
+class ClaudeAlertsTest(unittest.TestCase):
+    """Usa sempre una cartella temporanea: le impostazioni vere non si toccano."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "claude" / "settings.json"
+        for patch in (
+            mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.path.parent)}),
+            mock.patch("pcdeck.claude_alerts._UNDO_PATH", Path(folder.name) / "undo.json"),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def write(self, data: bytes):
+        self.path.parent.mkdir(exist_ok=True)
+        self.path.write_bytes(data)
+
+    def test_file_is_identical_after_turning_off(self):
+        other = b'{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"x"}]}]},"a":"\xc3\xa8"}'
+        for original in (None, b"{}", b'{\r\n\t"model" : "x"}', other):
+            with self.subTest(original):
+                self.path.unlink(missing_ok=True)
+                if original is not None:
+                    self.write(original)
+                self.assertFalse(claude_alerts.enabled())
+                claude_alerts.enable()
+                self.assertTrue(claude_alerts.enabled())
+                hooks = json.loads(self.path.read_text(encoding="utf-8"))["hooks"]
+                self.assertIn(claude_alerts.FLAG, hooks["Notification"][0]["hooks"][0]["args"])
+                self.assertIn(claude_alerts.FLAG, hooks["Stop"][-1]["hooks"][0]["args"])
+                claude_alerts.disable()
+                self.assertFalse(claude_alerts.enabled())
+                after = self.path.read_bytes() if self.path.exists() else None
+                self.assertEqual(after, original)
+
+    def test_later_changes_are_kept(self):
+        self.write(b'{"model": "x"}')
+        claude_alerts.enable()
+        claude_alerts.enable()  # Due volte non aggiunge due comandi.
+        settings = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(len(settings["hooks"]["Stop"]), 1)
+        settings["model"] = "y"
+        settings["hooks"]["Stop"].append({"hooks": [{"type": "command", "command": "mio"}]})
+        self.write(json.dumps(settings).encode())
+        claude_alerts.disable()
+        self.assertEqual(
+            json.loads(self.path.read_text(encoding="utf-8")),
+            {"model": "y", "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "mio"}]}]}},
+        )
+
+    def test_broken_settings_are_not_touched(self):
+        for text in (b"{rotto", b"[]", b'{"hooks": []}', b'{"hooks": {"Stop": [3]}}', b"\xff"):
+            with self.subTest(text):
+                self.write(text)
+                self.assertRaises(claude_alerts.SettingsError, claude_alerts.enable)
+                self.assertFalse(claude_alerts.enabled())
+                self.assertEqual(self.path.read_bytes(), text)
+
+    def test_events(self):
+        folder = "C:\\Users\\Anna\\Firmware ESP32"
+
+        def alert(name, **fields):
+            event = {"hook_event_name": name, "cwd": folder, "message": "segreto"} | fields
+            return claude_alerts.alert(event)
+
+        for kind, expected in (
+            ("permission_prompt", "permission"),
+            ("idle_prompt", "question"),
+            ("agent_completed", "done"),
+        ):
+            self.assertEqual(
+                alert("Notification", notification_type=kind),
+                {"t": "alert", "v": expected, "folder": "Firmware ESP32"},
+            )
+        self.assertEqual(alert("Stop", last_assistant_message="segreto")["v"], "done")
+        self.assertIsNone(alert("Stop", stop_hook_active=True))
+        self.assertIsNone(alert("Stop", background_tasks=[{}]))
+        self.assertIsNone(alert("Notification", notification_type="auth_success"))
+        self.assertIsNone(alert("Altro"))
+
+    def test_running_program_checks_what_it_receives(self):
+        good = {"t": "alert", "v": "done", "folder": "x" * 99, "altro": 1}
+        self.assertEqual(
+            claude_alerts.received(json.dumps(good).encode()),
+            {"t": "alert", "v": "done", "folder": "x" * 37 + "..."},
+        )
+        for data in (b"", b"\xff", b"[]", b"3", b'{"t":"launch","v":0}', b'{"t":"alert","v":[]}'):
+            self.assertIsNone(claude_alerts.received(data))
+
+    def test_data_reaches_the_running_program(self):
+        name = f"PCDeckTest{os.getpid()}"
+        received = []
+        with mock.patch("pcdeck.tray.WINDOW_CLASS", name):
+            window = tray.Tray(
+                lambda: "", lambda: False, lambda: [], lambda data: received.append(data)
+            )
+            self.addCleanup(window.close)
+            with ThreadPoolExecutor(1) as thread:
+                sent = thread.submit(tray.send_to_running, b"prova")
+                message = ctypes.wintypes.MSG()
+                while not sent.done():
+                    window._user32.PeekMessageW(ctypes.byref(message), None, 0, 0, 1)
+                self.assertTrue(sent.result())
+            window._user32.DestroyWindow(window._window)
+        self.assertEqual(received, [b"prova"])
+        with mock.patch("pcdeck.tray.WINDOW_CLASS", name + "x"):
+            self.assertFalse(tray.send_to_running(b"prova"))
+
+
+class MediaTest(unittest.TestCase):
+    class FakePlayer:
+        def __init__(self):
+            self.track = media.Track(True, "Uno", "Anna")
+            self.picture = None
+
+        def read(self):
+            return self.track
+
+        def read_cover(self):
+            return self.picture
+
+    def setUp(self):
+        self.player = self.FakePlayer()
+        self.monitor = media.MediaMonitor(lambda: self.player, shrink=lambda data: b"jpg" + data)
+
+    def test_track_and_late_cover(self):
+        self.assertEqual(self.monitor.message(), {"t": "track"})
+        self.monitor.refresh()
+        self.assertEqual(
+            self.monitor.message(),
+            {"t": "track", "playing": True, "title": "Uno", "artist": "Anna"},
+        )
+        self.assertIsNone(self.monitor.cover())
+        self.player.picture = b"1"
+        self.monitor.refresh()
+        cover = self.monitor.cover()
+        self.assertEqual((cover.data, cover.cover), (b"jpg1", True))
+        self.player.track = media.Track(False, "Uno", "Anna")  # In pausa: stessa copertina.
+        self.monitor.refresh()
+        self.assertIs(self.monitor.cover(), cover)
+        self.assertFalse(self.monitor.message()["playing"])
+        self.player.track, self.player.picture = media.Track(True, "Кино"), None
+        self.monitor.refresh()
+        self.assertIsNone(self.monitor.cover())
+        self.assertEqual(self.monitor.message()["title"], "")
+        self.player.track = None
+        self.monitor.refresh()
+        self.assertEqual(self.monitor.message(), {"t": "track"})
+
+    def test_survives_a_program_that_closes(self):
+        self.monitor.refresh()
+        self.player.read = mock.Mock(side_effect=OSError())
+        self.monitor.refresh()
+        self.assertEqual(self.monitor.message(), {"t": "track"})
+
+    def test_cover_is_square(self):
+        from winrt.windows.graphics.imaging import BitmapPixelFormat, SoftwareBitmap
+
+        self.assertEqual(jpeg.cover(1280, 720, 40), (71, 40))
+        self.assertEqual(jpeg.cover(30, 60, 40), (40, 80))
+
+        def prepare():
+            picture = jpeg.encode(SoftwareBitmap(BitmapPixelFormat.BGRA8, 320, 180), (320, 180))
+            return media.shrink(picture)
+
+        with ThreadPoolExecutor(1) as thread:
+            data = thread.submit(prepare).result()
+        start = data.index(b"\xff\xc0")
+        self.assertEqual(data[start + 5 : start + 9], bytes((0, 40, 0, 40)))
 
 
 class TemperatureTest(unittest.TestCase):
@@ -355,9 +653,9 @@ class CameraTest(unittest.TestCase):
         camera.stop()
 
     def test_sizes(self):
-        self.assertEqual(fit(1920, 1080, (240, 200)), (240, 135))
-        self.assertEqual(fit(640, 480, (240, 120)), (160, 120))
-        self.assertEqual(fit(100, 50, (240, 200)), (100, 50))
+        self.assertEqual(jpeg.fit(1920, 1080, (240, 200)), (240, 135))
+        self.assertEqual(jpeg.fit(640, 480, (240, 120)), (160, 120))
+        self.assertEqual(jpeg.fit(100, 50, (240, 200)), (100, 50))
 
         def video(width, height, rate):
             return SimpleNamespace(
@@ -417,6 +715,9 @@ class ServiceTest(unittest.TestCase):
         self.mouse = mock.Mock(held=False)
         self.camera = mock.Mock()
         self.camera.take.return_value = self.camera.take_error.return_value = None
+        self.media = mock.Mock()
+        self.media.message.return_value = {"t": "track"}
+        self.media.cover.return_value = None
         self.service = Service(
             self.file,
             self.volume,
@@ -426,11 +727,13 @@ class ServiceTest(unittest.TestCase):
             self.usage,
             mouse=self.mouse,
             camera=self.camera,
+            media=self.media,
         )
 
     def test_hello_returns_everything(self):
         replies = self.service.handle({"t": "hello", "v": 1})
-        self.assertEqual([r["t"] for r in replies], ["apps", "claude", "state"])
+        self.assertEqual([r["t"] for r in replies], ["time", "apps", "claude", "track", "state"])
+        self.assertEqual(replies[1]["kinds"], "p")
 
     def test_controls(self):
         self.service.handle({"t": "volume", "v": 150})
@@ -538,10 +841,54 @@ class ServiceTest(unittest.TestCase):
         self.service.handle({"t": "camera", "v": False})
         self.camera.stop.assert_called_once_with()
 
+    def test_cover_waits_for_the_camera(self):
+        cover = Image(b"cop", cover=True)
+        self.media.cover.return_value = cover
+        first = self.service.images()
+        self.assertEqual(first[0], {"t": "image", "id": 1, "size": 3, "cover": True})
+        # Si apre Fotocamera prima che sia arrivata: le immagini spettano alla webcam.
+        self.service.handle({"t": "camera", "v": True, "w": 240, "h": 180})
+        self.assertEqual(self.service.images(), [])
+        self.service.handle({"t": "got", "id": 1, "v": 3})
+        self.service.handle({"t": "camera", "v": False})
+        self.assertEqual(self.service.images()[0]["cover"], True)
+        self.service.handle({"t": "got", "id": 2, "v": 3})
+        self.assertEqual(self.service.images(), [])  # Arrivata: non si ripete.
+        self.service.handle({"t": "hello", "v": 1})  # La scheda è ripartita.
+        self.assertEqual(len(self.service.images()), 2)
+
+    def test_alerts_are_lost_when_the_board_is_away(self):
+        control = Control()
+        control.alert({"t": "alert"})
+        self.assertEqual(control.take_alerts(), [])
+        control.set_port("COM9")
+        control.alert({"t": "alert"})
+        self.assertEqual(control.take_alerts(), [{"t": "alert"}])
+        self.assertEqual(control.take_alerts(), [])
+
+    def test_time_is_sent_again_when_the_clock_changes(self):
+        sent = []
+        port = mock.Mock(in_waiting=0)
+        port.write.side_effect = lambda data: sent.append(protocol.decode(data))
+        port.read.side_effect = [b"", b"", b"", serial.SerialException("scollegata")]
+        self.file.reload_if_changed.return_value = False
+        summer = [{"t": "time", "v": value} for value in (1000, 1000, 1000, 1000, 4600, 4600)]
+        with (
+            mock.patch("pcdeck.service.STATE_SECONDS", 0),
+            mock.patch.object(self.service, "time", side_effect=summer),
+            self.assertRaises(serial.SerialException),
+        ):
+            self.service.serve(port)
+        self.assertEqual([m["v"] for m in sent if m["t"] == "time"], [1000, 4600])
+
     def test_launch_uses_only_the_configured_app(self):
-        with mock.patch("pcdeck.launcher.launch") as launch:
+        with mock.patch("pcdeck.launcher.launch", return_value=None) as launch:
             self.assertEqual(self.service.handle({"t": "launch", "v": 0}), [])
             launch.assert_called_once_with(self.app)
+            launch.return_value = "Microfono attivo"
+            self.assertEqual(
+                self.service.handle({"t": "launch", "v": 0})[0]["text"], "Microfono attivo"
+            )
             launch.side_effect = FileNotFoundError()
             reply = self.service.handle({"t": "launch", "v": 0})
         self.assertEqual(reply, [{"t": "error", "text": "Prova non si avvia"}])
@@ -593,7 +940,7 @@ class ServiceTest(unittest.TestCase):
         self.volume.set.assert_called_once_with(15)
         self.assertEqual(
             port.sent,
-            ["apps", "claude", "state", "state", "state", "claude", "state", "state"],
+            ["time", "apps", "claude", "track"] + ["state"] * 3 + ["claude", "state", "state"],
         )
 
     def test_pause_ends_the_link_and_stop_ends_the_program(self):

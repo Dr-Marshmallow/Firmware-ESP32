@@ -17,6 +17,7 @@ from pathlib import Path
 import comtypes
 import comtypes.client
 
+from . import claude_alerts
 from .paths import APP_NAME, LOCAL_APP_DATA
 from .tray import close_running
 
@@ -179,6 +180,10 @@ def ask_and_uninstall() -> None:
     if not close_running():
         show_error("Chiudi PC Deck e riprova.")
         return
+    try:
+        claude_alerts.disable()
+    except (claude_alerts.SettingsError, OSError) as error:
+        show_error(f"Il comando per gli avvisi resta nelle impostazioni di Claude Code.\n\n{error}")
     set_autostart(False)
     SHORTCUT.unlink(missing_ok=True)
     try:

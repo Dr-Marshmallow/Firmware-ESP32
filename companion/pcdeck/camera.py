@@ -11,6 +11,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
+from . import jpeg
+
 log = logging.getLogger("pcdeck")
 
 KEEP_SECONDS = 3.0  # Da quanto tempo, al massimo, la scheda deve averla chiesta.
@@ -27,16 +29,11 @@ UNAVAILABLE = "Webcam non disponibile"
 
 @dataclass(frozen=True)
 class Image:
-    """Immagine JPG: una foto, se ha un nome, oppure un fotogramma dell'anteprima."""
+    """Immagine JPG: una foto, se ha un nome, la copertina di un brano o un fotogramma."""
 
     data: bytes
     name: str = ""
-
-
-def fit(width: int, height: int, box: tuple[int, int]) -> tuple[int, int]:
-    """Dimensioni più grandi che stanno in `box` senza deformare l'immagine."""
-    scale = min(box[0] / width, box[1] / height, 1)
-    return max(1, round(width * scale)), max(1, round(height * scale))
+    cover: bool = False
 
 
 class Webcam:
@@ -94,40 +91,8 @@ class Webcam:
     @staticmethod
     def encode(bitmap, box: tuple[int, int], quality: float = 0.9) -> bytes:
         """Converte un fotogramma in JPG, rimpicciolito per stare in `box`."""
-        from winrt.windows.foundation import PropertyType, PropertyValue
-        from winrt.windows.graphics.imaging import (
-            BitmapAlphaMode,
-            BitmapEncoder,
-            BitmapInterpolationMode,
-            BitmapPixelFormat,
-            BitmapPropertySet,
-            BitmapTypedValue,
-            SoftwareBitmap,
-        )
-        from winrt.windows.storage.streams import (
-            Buffer,
-            InMemoryRandomAccessStream,
-            InputStreamOptions,
-        )
-
-        stream = InMemoryRandomAccessStream()
-        options = BitmapPropertySet()
-        options["ImageQuality"] = BitmapTypedValue(
-            PropertyValue.create_single(quality), PropertyType.SINGLE
-        )
-        encoder = BitmapEncoder.create_async(BitmapEncoder.jpeg_encoder_id, stream, options).get()
-        encoder.set_software_bitmap(
-            SoftwareBitmap.convert(bitmap, BitmapPixelFormat.BGRA8, BitmapAlphaMode.IGNORE)
-        )
-        width, height = fit(bitmap.pixel_width, bitmap.pixel_height, box)
-        encoder.bitmap_transform.scaled_width = width
-        encoder.bitmap_transform.scaled_height = height
-        encoder.bitmap_transform.interpolation_mode = BitmapInterpolationMode.FANT
-        encoder.flush_async().get()
-        stream.seek(0)
-        buffer = Buffer(stream.size)
-        stream.read_async(buffer, stream.size, InputStreamOptions.NONE).get()
-        return bytes(memoryview(buffer))
+        size = jpeg.fit(bitmap.pixel_width, bitmap.pixel_height, box)
+        return jpeg.encode(bitmap, size, quality)
 
     def close(self) -> None:
         if self._reader:

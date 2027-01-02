@@ -17,12 +17,17 @@ class Transfer:
     def __init__(self):
         self._id = 0
         self._image: Image | None = None
+        self.delivered: Image | None = None  # L'ultima arrivata per intero.
         self._sent = self._confirmed = 0
         self._progress = self._retry = 0.0
 
     @property
     def busy(self) -> bool:
         return self._image is not None
+
+    @property
+    def sending_cover(self) -> bool:
+        return self._image is not None and self._image.cover
 
     def start(self, image: Image) -> list[dict]:
         self._id += 1
@@ -40,7 +45,7 @@ class Transfer:
         self._confirmed = received
         self._progress = self._retry = time.monotonic()
         if received == len(self._image.data):
-            self._image = None
+            self.delivered, self._image = self._image, None
             return []
         return self._next()
 
@@ -65,6 +70,8 @@ class Transfer:
             header = {"t": "image", "id": self._id, "size": len(self._image.data)}
             if self._image.name:
                 header["photo"] = self._image.name
+            if self._image.cover:
+                header["cover"] = True
             messages.append(header)
         return messages + self._next()
 

@@ -10,8 +10,8 @@ import threading
 
 import comtypes
 
-from . import installer
-from .config import ConfigFile
+from . import claude_alerts, config, editor, installer
+from .config import ConfigError, ConfigFile
 from .paths import APP_NAME, CONFIG_PATH, DATA_DIR, FROZEN, LOG_PATH
 from .service import Control, Service
 from .tray import MenuItem, Tray
@@ -27,7 +27,10 @@ class Program:
     def __init__(self):
         self._control = Control(on_change=lambda: self.tray.refresh())
         self.tray = Tray(
-            lambda: self._control.status, lambda: self._control.port is not None, self._menu
+            lambda: self._control.status,
+            lambda: self._control.port is not None,
+            self._menu,
+            self._on_data,
         )
         self._thread = threading.Thread(target=self._serve, daemon=True)
 
@@ -54,20 +57,41 @@ class Program:
             MenuItem("Riattiva", control.resume)
             if control.paused
             else MenuItem("Disattiva", control.pause),
-            MenuItem("Scegli le applicazioni...", edit_config),
+            MenuItem("Scegli le applicazioni...", choose_apps),
+            MenuItem("Avvisi di Claude", self._toggle_alerts, claude_alerts.enabled()),
         ]
         if FROZEN:
             enabled = installer.autostart_enabled()
             items.append(
-                MenuItem(
-                    "Avvia con Windows", lambda: installer.set_autostart(not enabled), enabled
-                )
+                MenuItem("Avvia con Windows", lambda: installer.set_autostart(not enabled), enabled)
             )
         return [*items, MenuItem(), MenuItem("Chiudi", self.tray.close)]
 
+    def _toggle_alerts(self) -> None:
+        try:
+            if claude_alerts.enabled():
+                claude_alerts.disable()
+                return
+            claude_alerts.enable()
+        except claude_alerts.SettingsError as error:
+            installer.show_error(str(error))
+            return
+        self.tray.announce(
+            "Avvisi di Claude attivi. Ho aggiunto un comando alle impostazioni di Claude Code: "
+            "disattivandoli lo tolgo."
+        )
 
-def edit_config() -> None:
-    os.startfile("notepad.exe", arguments=f'"{CONFIG_PATH}"')
+    def _on_data(self, data: bytes) -> None:
+        if message := claude_alerts.received(data):
+            self._control.alert(message)
+
+
+def choose_apps() -> None:
+    try:
+        editor.show(config.load, config.save)
+    except ConfigError as error:
+        installer.show_error(f"Il file config.toml contiene un errore: {error}.\n\nOra si apre.")
+        os.startfile("notepad.exe", arguments=f'"{CONFIG_PATH}"')
 
 
 def start_logging(verbose: bool) -> None:
@@ -91,9 +115,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="pcdeck", description="Collega il PC a PC Deck.")
     parser.add_argument("--verbose", action="store_true", help="registra più dettagli")
     parser.add_argument("--welcome", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument(
+        claude_alerts.FLAG, dest="alert", action="store_true", help=argparse.SUPPRESS
+    )
     parser.add_argument("--uninstall", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
 
+    if args.alert:
+        claude_alerts.notify()
+        return
     if FROZEN and args.uninstall:
         installer.ask_and_uninstall()
         return

@@ -3,10 +3,16 @@
 # Porta seriale della scheda, es. "COM5". Vuota: ricerca automatica.
 port = ""
 
-# Applicazioni mostrate nella scheda "App", al massimo 12.
+# Pulsanti della scheda "App", al massimo 12. Si scelgono anche dal menu di PC Deck, con
+# "Scegli le applicazioni...".
 #   name    nome sul display (al massimo 24 caratteri)
+# e una sola di queste voci:
 #   target  programma, file, cartella o indirizzo web da aprire
-#   args    facoltativo: argomenti del programma
+#   keys    combinazione di tasti, es. "ctrl+maiusc+s"
+#   action  azione pronta: lock (blocca il PC), screenshot (cattura schermo),
+#           mute_microphone (muto del microfono) o desktop (mostra il desktop)
+# Con target si può aggiungere:
+#   args    argomenti del programma, es. ["--new-window"]
 [[apps]]
 name = "Browser"
 target = "https://www.google.com"

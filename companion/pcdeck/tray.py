@@ -12,7 +12,7 @@ from .paths import APP_NAME, ICONS
 WINDOW_CLASS = "PCDeckTray"
 
 _WM_DESTROY, _WM_CLOSE, _WM_ENDSESSION = 0x0002, 0x0010, 0x0016
-_WM_LBUTTONUP, _WM_RBUTTONUP = 0x0202, 0x0205
+_WM_LBUTTONUP, _WM_RBUTTONUP, _WM_COPYDATA = 0x0202, 0x0205, 0x004A
 _WM_TRAY, _WM_REFRESH = 0x8001, 0x8002  # Da WM_APP in su: messaggi del programma.
 _NIM_ADD, _NIM_MODIFY, _NIM_DELETE = 0, 1, 2
 _NIF_MESSAGE, _NIF_ICON, _NIF_TIP, _NIF_INFO = 0x01, 0x02, 0x04, 0x10
@@ -114,6 +114,13 @@ def _load_functions():
     return user32, shell32, kernel32
 
 
+class _CopyData(ctypes.Structure):
+    _fields_ = [("kind", ctypes.c_size_t), ("size", wintypes.DWORD), ("data", ctypes.c_void_p)]
+
+
+_COPY_LIMIT = 4096
+
+
 @dataclass(frozen=True)
 class MenuItem:
     """Voce del menu: senza azione è un'informazione, senza testo un separatore."""
@@ -131,8 +138,10 @@ class Tray:
         status: Callable[[], str],
         active: Callable[[], bool],
         menu: Callable[[], list[MenuItem]],
+        on_data: Callable[[bytes], None] = lambda data: None,
     ):
         self._status, self._active, self._menu = status, active, menu
+        self._on_data = on_data  # Riceve ciò che arriva da send_to_running().
         self._user32, self._shell32, kernel32 = _load_functions()
         # Icona e menu alla risoluzione reale, senza sfocature con lo schermo ingrandito.
         self._user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(_DPI_PER_MONITOR))
@@ -197,6 +206,10 @@ class Tray:
         if message == _WM_TRAY:
             if lparam & 0xFFFF in (_WM_LBUTTONUP, _WM_RBUTTONUP):
                 self._show_menu()
+        elif message == _WM_COPYDATA:
+            copied = ctypes.cast(lparam, ctypes.POINTER(_CopyData)).contents
+            if copied.data and copied.size <= _COPY_LIMIT:
+                self._on_data(ctypes.string_at(copied.data, copied.size))
         elif message == _WM_REFRESH:
             self._notify(_NIM_MODIFY)
         elif message == self._taskbar_created:
@@ -247,3 +260,28 @@ def close_running(timeout: float = 15) -> bool:
         user32.PostMessageW(window, _WM_CLOSE, 0, 0)
         wait.wait(0.25)
     return False
+
+
+def send_to_running(data: bytes, timeout: float = 2) -> bool:
+    """Passa dei dati al programma già in esecuzione. False se è chiuso."""
+    user32 = ctypes.WinDLL("user32")
+    user32.FindWindowW.restype = wintypes.HWND
+    user32.SendMessageTimeoutW.argtypes = (
+        wintypes.HWND,
+        wintypes.UINT,
+        wintypes.WPARAM,
+        ctypes.c_void_p,
+        wintypes.UINT,
+        wintypes.UINT,
+        ctypes.c_void_p,
+    )
+    window = user32.FindWindowW(WINDOW_CLASS, None)
+    if not window:
+        return False
+    block = ctypes.create_string_buffer(data, len(data))
+    copied = _CopyData(0, len(data), ctypes.cast(block, ctypes.c_void_p))
+    return bool(
+        user32.SendMessageTimeoutW(
+            window, _WM_COPYDATA, 0, ctypes.byref(copied), 0, int(timeout * 1000), None
+        )
+    )

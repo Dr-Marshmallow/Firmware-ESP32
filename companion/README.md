@@ -20,21 +20,35 @@ un'ulteriore conferma.
 
 ## Uso
 
-Il programma non ha finestre, ma un'icona accanto all'orologio, colorata quando la scheda è
+Il programma lavora da un'icona accanto all'orologio, colorata quando la scheda è
 collegata e grigia quando non lo è. Windows può nasconderla sotto la freccia `^`. Con un clic si
 apre il menu:
 
 | Voce | Effetto |
 |---|---|
 | **Disattiva** / **Riattiva** | Sospende il collegamento e libera la porta USB, senza chiudere il programma |
-| **Scegli le applicazioni...** | Apre `config.toml` |
+| **Scegli le applicazioni...** | Apre la finestra per aggiungere, togliere, rinominare e riordinare i pulsanti della scheda App |
+| **Avvisi di Claude** | Attiva o disattiva gli [avvisi di Claude Code](#avvisi-di-claude) sulla scheda |
 | **Avvia con Windows** | Attiva o disattiva l'avvio automatico all'accesso. È un'attività pianificata di Windows, di nome `PC Deck`: non compare tra le app di avvio di Gestione attività |
 | **Chiudi** | Chiude il programma; si riapre dal menu Start |
 
-## Applicazioni da avviare
+## Pulsanti della scheda App
 
-L'elenco è in `config.toml`, creato al primo avvio in `%LOCALAPPDATA%\PC Deck` insieme al
-registro `pcdeck.log`. La scheda si aggiorna appena salvi. Il file resta sul tuo PC.
+Con **Scegli le applicazioni...** scegli fino a 12 pulsanti. Ognuno fa una di queste cose:
+
+| Tipo | Esempio |
+|---|---|
+| Apre un programma, un file, una cartella o un sito | `notepad.exe` |
+| Preme una combinazione di tasti nella finestra in uso | `ctrl+maiusc+s` |
+| Esegue un'azione pronta | Blocca il PC, Cattura schermo, Muto del microfono, Mostra il desktop |
+
+La scheda si aggiorna appena salvi e mostra un simbolo diverso per ogni tipo. Non riceve programmi né
+combinazioni: quando premi un pulsante dice al PC solo la sua posizione.
+
+L'elenco è in `config.toml`, creato al primo avvio in `%LOCALAPPDATA%\PC Deck` insieme al registro
+`pcdeck.log`, e resta sul tuo PC. Puoi modificarlo anche a mano: ogni pulsante ha una sola voce tra
+`target`, `keys` e `action`, spiegate nel file. Salvando dalla finestra i commenti si perdono; il file
+scritto a mano resta accanto, come `config-precedente.toml`.
 
 Le applicazioni si aprono in primo piano. Fa eccezione quando stai usando una finestra aperta come
 amministratore: Windows può lasciarle dietro.
@@ -48,7 +62,32 @@ target = "C:/Users/Nome/Documents"
 name = "Editor"
 target = "C:/Program Files/Editor/editor.exe"
 args = ["--new-window"]
+
+[[apps]]
+name = "Annulla"
+keys = "ctrl+z"
+
+[[apps]]
+name = "Blocca il PC"
+action = "lock"
 ```
+
+Windows non permette di inviare tasti alle finestre aperte come amministratore, né `win+l` e
+`ctrl+alt+canc`: per bloccare il PC usa l'azione pronta.
+
+## Avvisi di Claude
+
+Con gli avvisi attivi, quando [Claude Code](https://claude.com/claude-code) ha bisogno di te la scheda
+mostra una fascia, in qualunque app, e il LED lampeggia: arancione se Claude chiede un permesso o
+aspetta una risposta, verde se ha finito. Un tocco sulla fascia chiude l'avviso.
+
+- Sono spenti finché non scegli **Avvisi di Claude** dal menu. Attivandoli, PC Deck aggiunge un comando
+  agli eventi `Notification` e `Stop` in `~/.claude/settings.json`, le impostazioni di Claude Code.
+- Disattivandoli, o disinstallando PC Deck, il comando viene tolto e il resto del file non cambia.
+- Alla scheda arrivano solo il motivo e il nome della cartella di lavoro, mai il testo della
+  conversazione.
+- Se PC Deck è chiuso il comando termina subito, e Claude Code non lo aspetta mai.
+- Le sessioni di Claude Code già aperte possono richiedere un riavvio per usare gli avvisi.
 
 ## Dati e controlli
 
@@ -58,6 +97,8 @@ args = ["--new-window"]
 | Mouse | Trackpad della scheda | Non fa clic nelle finestre aperte come amministratore. Non usa la velocità del mouse scelta in Windows |
 | Webcam | Prima webcam a colori di Windows | Un altro programma che la sta usando può impedirne l'accensione. Serve il permesso in *Impostazioni > Privacy e sicurezza > Fotocamera* |
 | Riproduzione | Tasti multimediali di Windows | Risponde il programma che sta riproducendo |
+| Brano e copertina | Windows, che li riceve dal programma | Alcuni programmi non li comunicano. Un titolo in un alfabeto che la scheda non ha, come il cirillico, non si vede: resta la copertina |
+| Ora | Orologio di Windows | |
 | Luminosità | WMI | Solo schermi integrati, non monitor esterni |
 | CPU e RAM | psutil | |
 | GPU | Contatori di Windows, come Gestione attività | Con più GPU mostra la più occupata |
