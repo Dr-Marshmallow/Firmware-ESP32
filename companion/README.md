@@ -36,6 +36,9 @@ apre il menu:
 L'elenco è in `config.toml`, creato al primo avvio in `%LOCALAPPDATA%\PC Deck` insieme al
 registro `pcdeck.log`. La scheda si aggiorna appena salvi. Il file resta sul tuo PC.
 
+Le applicazioni si aprono in primo piano. Fa eccezione quando stai usando una finestra aperta come
+amministratore: Windows può lasciarle dietro.
+
 ```toml
 [[apps]]
 name = "Progetti"

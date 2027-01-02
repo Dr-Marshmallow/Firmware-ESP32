@@ -12,7 +12,16 @@ from xml.etree import ElementTree
 
 import serial
 
-from pcdeck import claude_usage, config, controls, gpu, installer, protocol, temperature
+from pcdeck import (
+    claude_usage,
+    config,
+    controls,
+    foreground,
+    gpu,
+    installer,
+    protocol,
+    temperature,
+)
 from pcdeck.camera import Camera, Image, best_format, fit
 from pcdeck.service import Control, Service
 from pcdeck.transfer import WINDOW, Transfer
@@ -27,6 +36,43 @@ Current week (all models): 3% used \u00b7 resets Jan 3, 2027, 10am (Europe/Rome)
 
 What's contributing to your usage?
 """
+
+
+class ForegroundTest(unittest.TestCase):
+    OLD, USED, NEW = 1, 2, 3
+
+    def setUp(self):
+        self.front = self.USED
+        self.windows = [self.USED, self.OLD]
+        user32 = self.replace("_user32")
+        user32.GetForegroundWindow.side_effect = lambda: self.front
+        user32.SetForegroundWindow.side_effect = lambda window: setattr(self, "front", window)
+        self.raised = user32.SetForegroundWindow
+        self.replace("_app_windows").side_effect = lambda: list(self.windows)
+        self.sleep = self.replace("time").sleep
+        foreground.time.monotonic.side_effect = iter(range(100)).__next__
+
+    def replace(self, name):
+        patch = mock.patch.object(foreground, name)
+        self.addCleanup(patch.stop)
+        return patch.start()
+
+    def launch(self, opening):
+        """Avvia un programma che fa `opening` mentre se ne aspetta la finestra."""
+        self.sleep.side_effect = lambda _: opening()
+        foreground.Foreground().raise_new_window().join(timeout=5)
+
+    def test_raises_a_window_opened_behind(self):
+        self.launch(lambda: self.windows.append(self.NEW))
+        self.raised.assert_called_once_with(self.NEW)
+
+    def test_respects_a_window_already_in_front(self):
+        self.launch(lambda: setattr(self, "front", self.OLD))
+        self.raised.assert_not_called()
+
+    def test_gives_up_without_a_new_window(self):
+        self.launch(lambda: None)
+        self.raised.assert_not_called()
 
 
 class ClaudeUsageTest(unittest.TestCase):

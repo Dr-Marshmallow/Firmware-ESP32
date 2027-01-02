@@ -5,6 +5,13 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+Si aggiorna solo il programma per Windows.
+
+### Corretto
+
+- **PC Deck**: le applicazioni avviate dalla scheda si aprono in primo piano, invece che dietro la
+  finestra in uso.
+
 ## [0.10.0] - 2027-01-02
 
 Si aggiorna solo la scheda: il programma per Windows non cambia.
