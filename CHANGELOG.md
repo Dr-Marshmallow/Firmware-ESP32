@@ -5,6 +5,13 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+Si aggiorna solo la scheda: il programma per Windows non cambia.
+
+### Aggiunto
+
+- **Giochi**: una partita interrotta riprende da dove era, anche dopo aver spento la scheda. Tetris
+  riparte in pausa, con il nuovo pulsante **Ricomincia**.
+
 ## [0.9.0] - 2027-01-02
 
 Si aggiorna solo la scheda: il programma per Windows non cambia.

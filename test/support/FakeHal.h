@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cstring>
 #include <deque>
 #include <map>
 #include <string>
@@ -33,6 +34,17 @@ public:
         ++saves;
     }
 
+    bool loadBytes(const char* key, void* data, size_t size) override {
+        const auto it = blocks.find(key);
+        if (it == blocks.end() || it->second.size() != size) return false;
+        std::memcpy(data, it->second.data(), size);
+        return true;
+    }
+
+    void saveBytes(const char* key, const void* data, size_t size) override {
+        blocks[key].assign(static_cast<const char*>(data), size);
+    }
+
     int touches(TouchPoint (&)[2]) override { return 0; }
 
     /// Il lavoro è già finito al ritorno: i test non devono aspettare.
@@ -58,6 +70,7 @@ public:
     std::deque<int32_t> sound;  ///< Campioni che il microfono deve ancora consegnare.
     const char* sdCard = nullptr;  ///< Cartella usata come scheda SD.
     std::map<std::string, int32_t> stored;
+    std::map<std::string, std::string> blocks;
     int brightness = -1;
     int rotation = -1;
     int saves = 0;

@@ -802,6 +802,7 @@ void test_app_can_close_while_a_screen_saver_runs() {
 
 void test_tetris_plays_and_remembers_the_best_score() {
     hal.stored.erase("tetris-best");
+    hal.blocks.clear();
     tapLabel("Giochi");
     snapshot("games");
     tapLabel("Tetris");
@@ -822,10 +823,33 @@ void test_tetris_plays_and_remembers_the_best_score() {
     tapLabel("Pausa");
     TEST_ASSERT_TRUE(lv_obj_is_hidden(findLabel("Pausa")));
 
+    // Uscendo e rientrando la partita è la stessa, e aspetta in pausa.
+    const auto stats = [] { return std::string(lv_label_get_text(findLabel("Record "))); };
+    const auto score = [] {  // Il punteggio è la scritta appena prima del riepilogo.
+        lv_obj_t* label = findLabel("Record ");
+        return std::string(lv_label_get_text(
+            lv_obj_get_child(lv_obj_get_parent(label), lv_obj_get_index(label) - 1)));
+    };
+    const std::string before = score() + stats();
+    tapBack();
+    tapLabel("Tetris");
+    snapshot("tetris-resumed");
+    TEST_ASSERT_FALSE(lv_obj_is_hidden(findLabel("Pausa")));
+    run(5000);
+    TEST_ASSERT_EQUAL_STRING(before.c_str(), (score() + stats()).c_str());
+    tapLabel("Ricomincia");
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(findLabel("Pausa")));
+    TEST_ASSERT_EQUAL_STRING("0", score().c_str());
+
     for (int i = 0; i < 60 && !findLabel("Fine partita"); ++i) tapLabel(LV_SYMBOL_DOWNLOAD);
     snapshot("tetris-over");
     TEST_ASSERT_FALSE(lv_obj_is_hidden(findLabel("Fine partita")));
     TEST_ASSERT_GREATER_THAN(0, hal.stored["tetris-best"]);
+    // Una partita finita non si riprende.
+    tapBack();
+    tapLabel("Tetris");
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(findLabel("Pausa")));
+    for (int i = 0; i < 60 && !findLabel("Fine partita"); ++i) tapLabel(LV_SYMBOL_DOWNLOAD);
     tapLabel("Fine partita");
     TEST_ASSERT_NULL(findLabel("Fine partita"));
 
@@ -847,6 +871,7 @@ void touchField(int x, int y, uint32_t ms) {
 }
 
 void test_minesweeper_reveals_and_flags() {
+    hal.blocks.clear();
     tapLabel("Giochi");
     tapLabel("Prato fiorito");
     TEST_ASSERT_NOT_NULL(findLabel("Fiori: 10"));
@@ -856,6 +881,14 @@ void test_minesweeper_reveals_and_flags() {
     run(2000);
     TEST_ASSERT_NULL(findLabel("0 s"));
     snapshot("minesweeper");
+
+    const std::string status = lv_label_get_text(findLabel("Fiori:"));
+    const std::string field = screenCopy();
+    tapBack();
+    run(3000);
+    tapLabel("Prato fiorito");
+    TEST_ASSERT_NOT_NULL(findLabel(status.c_str()));
+    TEST_ASSERT_TRUE(screenCopy() == field);
 
     for (int i = 0; i < 64 && findLabel("Fiori:"); ++i) touchField(i % 8, i / 8, 0);
     snapshot("minesweeper-over");
@@ -871,6 +904,7 @@ void test_minesweeper_reveals_and_flags() {
 
 void test_blackjack_plays_and_remembers_the_chips() {
     hal.stored["bj-chips"] = 250;
+    hal.blocks.clear();
     tapLabel("Giochi");
     tapLabel("Blackjack");
     TEST_ASSERT_NOT_NULL(findLabel("Gettoni: 250   Puntata: 10"));
@@ -898,6 +932,11 @@ void test_blackjack_plays_and_remembers_the_chips() {
             run(1000);
             if (!divided) snapshot("blackjack-split");
         } else if (shown("Carta")) {
+            const std::string table = screenCopy();
+            tapBack();
+            tapLabel("Blackjack");
+            run(1000);
+            TEST_ASSERT_TRUE(screenCopy() == table);  // La mano riprende da dove era.
             tapLabel("Carta");
             run(1000);
             if (hand < 4) snapshot("blackjack");

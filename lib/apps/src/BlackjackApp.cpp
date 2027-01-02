@@ -162,7 +162,15 @@ const char* describeShort(Blackjack::Result result) {
 BlackjackApp::BlackjackApp(AppContext& context)
     : hal_(context.hal),
       savedChips_(hal_.loadInt(kChipsKey, Blackjack::kStartChips)),
-      game_(lv_tick_get(), savedChips_) {}
+      saved_(hal_, "bj-game", 1),
+      game_(lv_tick_get(), savedChips_) {
+    Blackjack interrupted = game_;
+    if (!saved_.load(interrupted) || interrupted.chips() != savedChips_) return;
+    game_ = interrupted;
+    game_.nextHand();  // Se era finita, si riparte dalla puntata.
+    dealerCards_ = game_.dealer().size();
+    for (size_t i = 0; i < playerCards_.size(); ++i) playerCards_[i] = game_.player(i).size();
+}
 
 void BlackjackApp::onStart(lv_obj_t* parent) {
     lv_obj_set_style_pad_all(parent, 0, 0);
@@ -185,6 +193,7 @@ void BlackjackApp::onStart(lv_obj_t* parent) {
     chipsLabel_ = addLabel(playerY() + kCardHeight + (landscape ? 4 : 8));
 
     message_ = addLabel(kMessageY);
+    lv_label_set_text(message_, "");
     lv_obj_set_style_text_align(message_, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_radius(message_, gameLook().cardRadius, 0);
 
@@ -222,7 +231,7 @@ void BlackjackApp::onTick(uint32_t nowMs) {
     }
 }
 
-void BlackjackApp::onStop() { saveChips(); }
+void BlackjackApp::onStop() { save(); }
 
 // --- Carte in volo -----------------------------------------------------------------------
 
@@ -297,8 +306,7 @@ void BlackjackApp::refresh() {
     showButtons();
     lv_label_set_text_fmt(chipsLabel_, "Gettoni: %d   Puntata: %d", game_.chips(), game_.bet());
     lv_obj_invalidate(table_);
-    const Blackjack::Phase phase = game_.phase();
-    if (phase == Blackjack::Phase::Betting || phase == Blackjack::Phase::Over) saveChips();
+    save();
 }
 
 void BlackjackApp::showHands() {
@@ -442,10 +450,13 @@ void BlackjackApp::showButtons() {
     }
 }
 
-void BlackjackApp::saveChips() {
-    if (game_.chips() == savedChips_) return;
-    savedChips_ = game_.chips();
-    hal_.saveInt(kChipsKey, savedChips_);
+void BlackjackApp::save() {
+    // I gettoni hanno anche una voce propria, valida pure se cambia il formato della partita.
+    if (game_.chips() != savedChips_) {
+        savedChips_ = game_.chips();
+        hal_.saveInt(kChipsKey, savedChips_);
+    }
+    saved_.save(game_);
 }
 
 // --- Tavolo --------------------------------------------------------------------------------

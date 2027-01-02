@@ -141,7 +141,9 @@ sinistra a destra: Classica, Mosaico, Cruscotto, Metropolitana e Tascabile.
 
 ## Giochi
 
-Il tasto Indietro torna all'elenco dei giochi e chiude la partita.
+Il tasto Indietro torna all'elenco dei giochi. La partita interrotta riprende da dove era quando riapri
+il gioco, anche dopo aver spento la scheda; Tetris riparte in pausa, da cui puoi anche ricominciare. Se
+scolleghi la scheda mentre giochi, in Tetris puoi perdere gli ultimi 10 secondi.
 
 | Gioco | Comandi |
 |---|---|

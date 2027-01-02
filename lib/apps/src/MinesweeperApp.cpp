@@ -42,7 +42,16 @@ void drawFlag(lv_layer_t* layer, int cx, int cy, int size) {
 }  // namespace
 
 MinesweeperApp::MinesweeperApp(AppContext& context)
-    : hal_(context.hal), game_(lv_tick_get()), bestSeconds_(hal_.loadInt(kBestKey, 0)) {}
+    : hal_(context.hal),
+      saved_(hal_, "mines-game", 1),
+      game_(lv_tick_get()),
+      bestSeconds_(hal_.loadInt(kBestKey, 0)) {
+    Progress progress{game_, 0};
+    if (saved_.load(progress) && !progress.game.finished()) {
+        game_ = progress.game;
+        playedMs_ = progress.playedMs;
+    }
+}
 
 void MinesweeperApp::onStart(lv_obj_t* parent) {
     lv_obj_set_style_pad_all(parent, 0, 0);
@@ -133,6 +142,7 @@ void MinesweeperApp::touched(bool flag) {
             hal_.saveInt(kBestKey, seconds);
         }
     }
+    save();
     showStatus();
     lv_obj_invalidate(field_);
 }
@@ -200,6 +210,7 @@ void MinesweeperApp::onNewClicked(lv_event_t* event) {
     auto* self = static_cast<MinesweeperApp*>(lv_event_get_user_data(event));
     self->game_.restart();
     self->playedMs_ = 0;
+    self->save();
     self->showStatus();
     lv_obj_invalidate(self->field_);
 }

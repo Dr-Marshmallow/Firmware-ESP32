@@ -11,6 +11,8 @@ namespace {
 constexpr char kBestKey[] = "tetris-best";
 constexpr uint32_t kRepeatDelayMs = 200;
 constexpr uint32_t kRepeatMs = 55;
+/// Ogni quanto si salva la partita in corso, nel caso la scheda venga scollegata.
+constexpr uint32_t kSaveMs = 10000;
 
 uint16_t toPixel(uint32_t color) { return lv_color_to_u16(lv_color_hex(color)); }
 
@@ -89,9 +91,14 @@ void TetrisApp::Grid::clear() {
 
 TetrisApp::TetrisApp(AppContext& context)
     : hal_(context.hal),
+      saved_(hal_, "tetris-game", 1),
       game_(lv_tick_get()),
       best_(static_cast<uint32_t>(hal_.loadInt(kBestKey, 0))),
-      savedBest_(best_) {}
+      savedBest_(best_) {
+    Tetris interrupted = game_;
+    resumed_ = saved_.load(interrupted) && !interrupted.over();
+    if (resumed_) game_ = interrupted;
+}
 
 void TetrisApp::onStart(lv_obj_t* parent) {
     lv_obj_set_style_pad_all(parent, 0, 0);
@@ -159,8 +166,18 @@ void TetrisApp::onStart(lv_obj_t* parent) {
     lv_obj_set_style_pad_ver(message_, 24, 0);
     lv_obj_set_clickable(message_, true);
     lv_obj_add_event_cb(message_, onMessageClicked, LV_EVENT_CLICKED, this);
-    lv_obj_align_to(message_, board_.canvas, LV_ALIGN_CENTER, 0, 0);
-    setPaused(false);
+
+    restart_ = lv_button_create(parent);
+    lv_obj_set_size(restart_, Tetris::kColumns * cell - 12, 34);
+    lv_obj_set_style_pad_hor(restart_, 0, 0);
+    lv_obj_align_to(restart_, board_.canvas, LV_ALIGN_BOTTOM_MID, 0, -4);
+    lv_obj_add_event_cb(restart_, onRestartClicked, LV_EVENT_CLICKED, this);
+    lv_obj_t* restartText = lv_label_create(restart_);
+    lv_label_set_text(restartText, "Ricomincia");
+    lv_obj_center(restartText);
+
+    // Una partita ripresa aspetta in pausa che tu sia pronto.
+    setPaused(resumed_);
     redraw();
 }
 
@@ -177,10 +194,16 @@ void TetrisApp::onTick(uint32_t nowMs) {
     game_.update(elapsed);
     // Comprende le mosse dei pulsanti, anche quella che conclude la partita.
     if (game_.revision() != drawnRevision_) redraw();
+    unsavedMs_ += elapsed;
+    if (unsavedMs_ >= kSaveMs) {
+        unsavedMs_ = 0;
+        saved_.save(game_);
+    }
 }
 
 void TetrisApp::onStop() {
     saveBest();
+    saved_.save(game_);
 }
 
 void TetrisApp::addButton(lv_obj_t* parent, Command command, const char* symbol,
@@ -219,8 +242,21 @@ void TetrisApp::perform(Command command) {
 void TetrisApp::setPaused(bool paused) {
     paused_ = paused;
     held_ = Nothing;
-    lv_label_set_text(message_, "Pausa\n\nTocca qui per\ncontinuare");
+    showMessage("Pausa\n\nTocca qui per\ncontinuare", -22);  // Sotto c'è Ricomincia.
     lv_obj_set_hidden(message_, !paused);
+    lv_obj_set_hidden(restart_, !paused);
+}
+
+void TetrisApp::showMessage(const char* text, int32_t offset) {
+    lv_label_set_text(message_, text);
+    lv_obj_update_layout(message_);
+    lv_obj_align_to(message_, board_.canvas, LV_ALIGN_CENTER, 0, offset);
+}
+
+void TetrisApp::restart() {
+    game_.restart();
+    redraw();
+    setPaused(false);
 }
 
 void TetrisApp::redraw() {
@@ -248,8 +284,9 @@ void TetrisApp::redraw() {
                           static_cast<unsigned>(game_.lines()));
     if (game_.over()) {
         saveBest();
+        saved_.save(game_);
         held_ = Nothing;
-        lv_label_set_text(message_, "Fine partita\n\nTocca qui per\nrigiocare");
+        showMessage("Fine partita\n\nTocca qui per\nrigiocare", 0);
         lv_obj_set_hidden(message_, false);
     }
 }
@@ -284,9 +321,9 @@ void TetrisApp::onPauseClicked(lv_event_t* event) {
 
 void TetrisApp::onMessageClicked(lv_event_t* event) {
     auto* self = static_cast<TetrisApp*>(lv_event_get_user_data(event));
-    if (self->game_.over()) {
-        self->game_.restart();
-        self->redraw();
-    }
-    self->setPaused(false);
+    self->game_.over() ? self->restart() : self->setPaused(false);
+}
+
+void TetrisApp::onRestartClicked(lv_event_t* event) {
+    static_cast<TetrisApp*>(lv_event_get_user_data(event))->restart();
 }

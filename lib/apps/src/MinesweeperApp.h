@@ -5,6 +5,7 @@
 #include "App.h"
 #include "AppContext.h"
 #include "Minesweeper.h"
+#include "SavedGame.h"
 
 /// Prato fiorito: un tocco scopre, un tocco lungo o il pulsante Bandierina segna.
 class MinesweeperApp : public App {
@@ -13,8 +14,16 @@ public:
 
     void onStart(lv_obj_t* parent) override;
     void onTick(uint32_t nowMs) override;
+    void onStop() override { save(); }
 
 private:
+    /// Ciò che serve per riprendere la partita.
+    struct Progress {
+        Minesweeper game;
+        uint32_t playedMs;
+    };
+
+    void save() { saved_.save({game_, playedMs_}); }
     void showStatus();
     void draw(lv_event_t* event) const;
     void touched(bool flag);
@@ -25,6 +34,7 @@ private:
     static void onNewClicked(lv_event_t* event);
 
     Hal& hal_;
+    SavedGame<Progress> saved_;
     Minesweeper game_;
     int32_t bestSeconds_;  ///< 0 se non si è mai vinto.
     bool flagging_ = false;

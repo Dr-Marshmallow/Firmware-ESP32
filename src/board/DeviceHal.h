@@ -22,6 +22,8 @@ public:
     void setLed(const Rgb& power) override;
     SystemStatus systemStatus() override;
     int32_t loadInt(const char* key, int32_t fallback) override;
+    bool loadBytes(const char* key, void* data, size_t size) override;
+    void saveBytes(const char* key, const void* data, size_t size) override;
     void saveInt(const char* key, int32_t value) override;
     int touches(TouchPoint (&points)[2]) override;
     void runInBackground(std::function<void()> job) override;

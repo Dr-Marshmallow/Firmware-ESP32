@@ -18,4 +18,7 @@ schermata principale.
   orizzontale. Ha un margine: toglilo con `lv_obj_set_style_pad_all(parent, 0, 0)`.
 - Il tasto Indietro chiude il gioco e torna all'elenco.
 - Salva record e punteggi con `hal.saveInt()`, solo quando cambiano.
+- Uscendo la partita va conservata: salva lo stato in `onStop()` con `SavedGame` e riprendilo nel
+  costruttore. Per un gioco a tempo riparti in pausa, come `TetrisApp`. Se cambi i campi dello stato,
+  aumenta il numero di versione.
 - I comandi devono funzionare con un dito alla volta: prevedi pulsanti di almeno 44 pixel.

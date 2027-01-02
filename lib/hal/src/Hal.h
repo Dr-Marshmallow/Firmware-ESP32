@@ -75,6 +75,11 @@ public:
     /// Salva un valore nella memoria permanente. `key` ha al massimo 15 caratteri.
     virtual void saveInt(const char* key, int32_t value) = 0;
 
+    /// Legge dalla memoria permanente un blocco salvato con saveBytes(). Restituisce false se
+    /// non esiste o se ha un'altra dimensione.
+    virtual bool loadBytes(const char* key, void* data, size_t size) = 0;
+    virtual void saveBytes(const char* key, const void* data, size_t size) = 0;
+
     /// Esegue un lavoro lungo senza bloccare l'interfaccia. I lavori si eseguono uno alla
     /// volta, in ordine, e non devono chiamare LVGL né usare oggetti che possono sparire.
     virtual void runInBackground(std::function<void()> job) = 0;

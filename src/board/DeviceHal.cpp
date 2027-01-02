@@ -71,6 +71,17 @@ void DeviceHal::saveInt(const char* key, int32_t value) {
     }
 }
 
+bool DeviceHal::loadBytes(const char* key, void* data, size_t size) {
+    return preferences_.isKey(key) && preferences_.getBytesLength(key) == size &&
+           preferences_.getBytes(key, data, size) == size;
+}
+
+void DeviceHal::saveBytes(const char* key, const void* data, size_t size) {
+    if (preferences_.putBytes(key, data, size) != size) {
+        usbSerial.printf("[hal] salvataggio di '%s' non riuscito\n", key);
+    }
+}
+
 int DeviceHal::touches(TouchPoint (&points)[2]) { return lvglPortTouches(points); }
 
 void DeviceHal::runInBackground(std::function<void()> job) {

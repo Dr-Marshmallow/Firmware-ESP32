@@ -6,6 +6,7 @@
 
 #include "App.h"
 #include "AppContext.h"
+#include "SavedGame.h"
 #include "Tetris.h"
 
 /// Tetris con pulsanti sullo schermo. Le regole sono in Tetris.
@@ -36,6 +37,8 @@ private:
     lv_obj_t* addPanelLabel(lv_obj_t* parent, int32_t x, int32_t y);
     void perform(Command command);
     void setPaused(bool paused);
+    void showMessage(const char* text, int32_t offset);
+    void restart();
     void redraw();
     void saveBest();
 
@@ -43,9 +46,12 @@ private:
     static void onReleased(lv_event_t* event);
     static void onPauseClicked(lv_event_t* event);
     static void onMessageClicked(lv_event_t* event);
+    static void onRestartClicked(lv_event_t* event);
 
     Hal& hal_;
+    SavedGame<Tetris> saved_;
     Tetris game_;
+    bool resumed_ = false;  ///< La partita era già iniziata.
     uint32_t best_;
     uint32_t savedBest_;
     bool paused_ = false;
@@ -54,10 +60,12 @@ private:
     uint32_t repeatAtMs_ = 0;
     uint32_t lastTickMs_ = 0;
     uint32_t drawnRevision_ = 0;
+    uint32_t unsavedMs_ = 0;
 
     Grid board_;
     Grid next_;
     lv_obj_t* score_ = nullptr;
     lv_obj_t* stats_ = nullptr;
     lv_obj_t* message_ = nullptr;
+    lv_obj_t* restart_ = nullptr;
 };

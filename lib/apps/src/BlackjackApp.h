@@ -7,6 +7,7 @@
 #include "App.h"
 #include "AppContext.h"
 #include "Blackjack.h"
+#include "SavedGame.h"
 
 /// Blackjack contro il banco, con gettoni finti che restano memorizzati.
 class BlackjackApp : public App {
@@ -34,7 +35,7 @@ private:
     void showHands();
     void showMessage();
     void showButtons();
-    void saveChips();
+    void save();
     void drawHand(lv_layer_t* layer, const Hand& hand) const;
     void drawTable(lv_event_t* event) const;
 
@@ -43,6 +44,7 @@ private:
 
     Hal& hal_;
     int32_t savedChips_;
+    SavedGame<Blackjack> saved_;
     Blackjack game_;
     uint32_t lastTickMs_ = 0;
     uint32_t overMs_ = 0;  ///< Da quanto è finita la mano.
