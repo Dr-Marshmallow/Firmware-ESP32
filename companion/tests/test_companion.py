@@ -394,6 +394,23 @@ class ClaudeAlertsTest(unittest.TestCase):
             {"model": "y", "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "mio"}]}]}},
         )
 
+    def test_update_changes_only_old_commands(self):
+        original = b'{ "model": "x" }'
+        self.write(original)
+        claude_alerts.update()
+        self.assertEqual(self.path.read_bytes(), original)
+        claude_alerts.enable()
+        enabled = self.path.read_bytes()
+        claude_alerts.update()
+        self.assertEqual(self.path.read_bytes(), enabled)
+        with mock.patch("pcdeck.claude_alerts._NOTIFICATIONS", {"altro": "done"}):
+            claude_alerts.update()
+            self.assertNotEqual(self.path.read_bytes(), enabled)
+        claude_alerts.update()
+        self.assertEqual(self.path.read_bytes(), enabled)
+        claude_alerts.disable()
+        self.assertEqual(self.path.read_bytes(), original)
+
     def test_broken_settings_are_not_touched(self):
         for text in (b"{rotto", b"[]", b'{"hooks": []}', b'{"hooks": {"Stop": [3]}}', b"\xff"):
             with self.subTest(text):
@@ -410,7 +427,6 @@ class ClaudeAlertsTest(unittest.TestCase):
             return claude_alerts.alert(event)
 
         for kind, expected in (
-            ("permission_prompt", "permission"),
             ("idle_prompt", "question"),
             ("agent_completed", "done"),
         ):
@@ -418,6 +434,8 @@ class ClaudeAlertsTest(unittest.TestCase):
                 alert("Notification", notification_type=kind),
                 {"t": "alert", "v": expected, "folder": "Firmware ESP32"},
             )
+        self.assertEqual(alert("PermissionRequest", tool_name="Write")["v"], "permission")
+        self.assertEqual(alert("PermissionRequest", tool_name="AskUserQuestion")["v"], "question")
         self.assertEqual(alert("Stop", last_assistant_message="segreto")["v"], "done")
         self.assertIsNone(alert("Stop", stop_hook_active=True))
         self.assertIsNone(alert("Stop", background_tasks=[{}]))
@@ -844,6 +862,7 @@ class ServiceTest(unittest.TestCase):
     def test_cover_waits_for_the_camera(self):
         cover = Image(b"cop", cover=True)
         self.media.cover.return_value = cover
+        self.service.everything()
         first = self.service.images()
         self.assertEqual(first[0], {"t": "image", "id": 1, "size": 3, "cover": True})
         # Si apre Fotocamera prima che sia arrivata: le immagini spettano alla webcam.
@@ -856,6 +875,14 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(self.service.images(), [])  # Arrivata: non si ripete.
         self.service.handle({"t": "hello", "v": 1})  # La scheda è ripartita.
         self.assertEqual(len(self.service.images()), 2)
+
+    def test_new_title_arrives_before_its_cover(self):
+        self.service.everything()
+        self.media.message.return_value = {"t": "track", "title": "Due"}
+        self.media.cover.return_value = Image(b"cop", cover=True)
+        sent = self.service.images()
+        self.assertEqual([m["t"] for m in sent[:2]], ["track", "image"])
+        self.assertEqual(sent[0]["title"], "Due")
 
     def test_alerts_are_lost_when_the_board_is_away(self):
         control = Control()

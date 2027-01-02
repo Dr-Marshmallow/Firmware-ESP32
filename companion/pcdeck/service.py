@@ -299,7 +299,13 @@ class Service:
         waiting = self._transfer.busy or time.monotonic() < self._camera_until
         if cover is None or cover is self._cover or waiting:
             return []
-        return self._transfer.start(cover)
+        # La scheda butta la copertina quando cambia brano: il titolo deve arrivare prima.
+        messages = [] if self._media.message() == self._track else [self.track()]
+        if (
+            self._media.cover() is not cover
+        ):  # Cambiato proprio adesso: si riprova al prossimo giro.
+            return messages
+        return messages + self._transfer.start(cover)
 
     def release_mouse(self, silence: float = 0) -> None:
         """Rilascia i pulsanti se la scheda tace da `silence` secondi."""

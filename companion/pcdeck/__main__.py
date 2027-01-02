@@ -83,6 +83,7 @@ class Program:
 
     def _on_data(self, data: bytes) -> None:
         if message := claude_alerts.received(data):
+            log.info("Avviso di Claude: %s", message["v"])
             self._control.alert(message)
 
 
@@ -139,6 +140,10 @@ def main() -> None:
 
     start_logging(args.verbose)
     try:
+        try:
+            claude_alerts.update()
+        except claude_alerts.SettingsError as error:
+            log.warning("Avvisi di Claude: %s", error)
         program = Program()
         if args.welcome:
             program.tray.announce(

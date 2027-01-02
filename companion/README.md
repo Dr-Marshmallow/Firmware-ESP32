@@ -82,11 +82,13 @@ mostra una fascia, in qualunque app, e il LED lampeggia: arancione se Claude chi
 aspetta una risposta, verde se ha finito. Un tocco sulla fascia chiude l'avviso.
 
 - Sono spenti finché non scegli **Avvisi di Claude** dal menu. Attivandoli, PC Deck aggiunge un comando
-  agli eventi `Notification` e `Stop` in `~/.claude/settings.json`, le impostazioni di Claude Code.
+  agli eventi `Notification`, `PermissionRequest` e `Stop` in `~/.claude/settings.json`, le impostazioni di Claude Code.
 - Disattivandoli, o disinstallando PC Deck, il comando viene tolto e il resto del file non cambia.
 - Alla scheda arrivano solo il motivo e il nome della cartella di lavoro, mai il testo della
   conversazione.
 - Se PC Deck è chiuso il comando termina subito, e Claude Code non lo aspetta mai.
+- Valgono per Claude Code, dal terminale o dalla scheda Code dell'app Claude, su questo PC. Le
+  conversazioni normali dell'app e le sessioni nel cloud non mandano avvisi.
 - Le sessioni di Claude Code già aperte possono richiedere un riavvio per usare gli avvisi.
 
 ## Dati e controlli

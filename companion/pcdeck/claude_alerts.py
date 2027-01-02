@@ -24,11 +24,10 @@ FOLDER_LIMIT = 40
 _UNDO_PATH = DATA_DIR / "claude-settings.json"
 # Evento di Claude Code e avviso sulla scheda.
 _NOTIFICATIONS = {
-    "permission_prompt": "permission",
     "idle_prompt": "question",
     "agent_completed": "done",
 }
-KINDS = frozenset(_NOTIFICATIONS.values())
+KINDS = frozenset(("permission", "question", "done"))
 
 
 class SettingsError(Exception):
@@ -126,20 +125,38 @@ def enabled() -> bool:
         return False
 
 
+def _add_ours(settings: dict) -> None:
+    hooks = settings.setdefault("hooks", {})
+    notification = {"matcher": "|".join(_NOTIFICATIONS), "hooks": [_command()]}
+    hooks.setdefault("Notification", []).append(notification)
+    # La notifica dei permessi arriva solo dopo 6 secondi: questo evento è immediato.
+    hooks.setdefault("PermissionRequest", []).append({"hooks": [_command()]})
+    # Le notifiche segnalano la fine dei soli agenti in secondo piano: questo evento, di tutte.
+    hooks.setdefault("Stop", []).append({"hooks": [_command()]})
+
+
 def enable() -> None:
     path = settings_path()
     original = _read(path)
     settings = _parse(original, path)
     if _without_ours(settings):  # Di una versione precedente.
         original = _dump(settings, original)
-    hooks = settings.setdefault("hooks", {})
-    notification = {"matcher": "|".join(_NOTIFICATIONS), "hooks": [_command()]}
-    hooks.setdefault("Notification", []).append(notification)
-    # Le notifiche segnalano la fine dei soli agenti in secondo piano: questo evento, di tutte.
-    hooks.setdefault("Stop", []).append({"hooks": [_command()]})
+    _add_ours(settings)
     written = _dump(settings, original)
     _write(_UNDO_PATH, json.dumps({"original": original, "written": written}))
     _write(path, written)
+
+
+def update() -> None:
+    """Se gli avvisi sono attivi, adegua i comandi aggiunti da una versione precedente."""
+    path = settings_path()
+    current = _parse(_read(path), path)
+    wanted = _parse(_read(path), path)
+    if _without_ours(wanted):
+        _add_ours(wanted)
+        if current != wanted:
+            disable()
+            enable()
 
 
 def disable() -> None:
@@ -171,6 +188,8 @@ def alert(event: dict) -> dict | None:
     name = event.get("hook_event_name")
     if name == "Notification":
         kind = _NOTIFICATIONS.get(event.get("notification_type"))
+    elif name == "PermissionRequest":
+        kind = "question" if event.get("tool_name") == "AskUserQuestion" else "permission"
     elif name == "Stop" and not event.get("stop_hook_active") and not event.get("background_tasks"):
         kind = "done"
     else:
