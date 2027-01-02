@@ -19,6 +19,9 @@ OPEN_SECONDS = 10.0
 # Il massimo che la scheda mostra alla risoluzione originale.
 MAX_WIDTH, MAX_HEIGHT = 1920, 1080
 MIN_RATE = 15
+# Foto leggere: la scheda le riceve e le apre prima, e ingrandite quattro volte restano nitide.
+PHOTO_BOX = (1280, 720)
+PHOTO_QUALITY = 0.8  # Da 0 a 1; quella predefinita di Windows è 0.9.
 UNAVAILABLE = "Webcam non disponibile"
 
 
@@ -88,13 +91,17 @@ class Webcam:
         video = frame.video_media_frame
         return video.software_bitmap if video else None
 
-    def encode(self, bitmap, box: tuple[int, int] | None = None) -> bytes:
+    @staticmethod
+    def encode(bitmap, box: tuple[int, int], quality: float = 0.9) -> bytes:
         """Converte un fotogramma in JPG, rimpicciolito per stare in `box`."""
+        from winrt.windows.foundation import PropertyType, PropertyValue
         from winrt.windows.graphics.imaging import (
             BitmapAlphaMode,
             BitmapEncoder,
             BitmapInterpolationMode,
             BitmapPixelFormat,
+            BitmapPropertySet,
+            BitmapTypedValue,
             SoftwareBitmap,
         )
         from winrt.windows.storage.streams import (
@@ -104,15 +111,18 @@ class Webcam:
         )
 
         stream = InMemoryRandomAccessStream()
-        encoder = BitmapEncoder.create_async(BitmapEncoder.jpeg_encoder_id, stream).get()
+        options = BitmapPropertySet()
+        options["ImageQuality"] = BitmapTypedValue(
+            PropertyValue.create_single(quality), PropertyType.SINGLE
+        )
+        encoder = BitmapEncoder.create_async(BitmapEncoder.jpeg_encoder_id, stream, options).get()
         encoder.set_software_bitmap(
             SoftwareBitmap.convert(bitmap, BitmapPixelFormat.BGRA8, BitmapAlphaMode.IGNORE)
         )
-        if box:
-            width, height = fit(bitmap.pixel_width, bitmap.pixel_height, box)
-            encoder.bitmap_transform.scaled_width = width
-            encoder.bitmap_transform.scaled_height = height
-            encoder.bitmap_transform.interpolation_mode = BitmapInterpolationMode.FANT
+        width, height = fit(bitmap.pixel_width, bitmap.pixel_height, box)
+        encoder.bitmap_transform.scaled_width = width
+        encoder.bitmap_transform.scaled_height = height
+        encoder.bitmap_transform.interpolation_mode = BitmapInterpolationMode.FANT
         encoder.flush_async().get()
         stream.seek(0)
         buffer = Buffer(stream.size)
@@ -238,7 +248,10 @@ class Camera:
                 continue
             last_frame = time.monotonic()
             image = (
-                Image(webcam.encode(bitmap), datetime.now().strftime("%Y-%m-%d %H.%M.%S"))
+                Image(
+                    webcam.encode(bitmap, PHOTO_BOX, PHOTO_QUALITY),
+                    datetime.now().strftime("%Y-%m-%d %H.%M.%S"),
+                )
                 if shoot
                 else Image(webcam.encode(bitmap, box))
             )

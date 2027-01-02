@@ -4,6 +4,7 @@ import os
 import tempfile
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -22,7 +23,15 @@ from pcdeck import (
     protocol,
     temperature,
 )
-from pcdeck.camera import Camera, Image, best_format, fit
+from pcdeck.camera import (
+    PHOTO_BOX,
+    PHOTO_QUALITY,
+    Camera,
+    Image,
+    Webcam,
+    best_format,
+    fit,
+)
 from pcdeck.service import Control, Service
 from pcdeck.transfer import WINDOW, Transfer
 
@@ -288,7 +297,7 @@ class CameraTest(unittest.TestCase):
             self.frames += 1
             return self.frames
 
-        def encode(self, bitmap, box=None):
+        def encode(self, bitmap, box, quality=None):
             return f"{bitmap} {box}".encode()
 
         def close(self):
@@ -314,7 +323,7 @@ class CameraTest(unittest.TestCase):
         camera.shoot()
         photo = self.wait_for(lambda: (image := camera.take()) and image.name and image)
         self.assertRegex(photo.name, r"^\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d$")
-        self.assertIn(b"None", photo.data)  # A dimensione piena.
+        self.assertIn(b"(1280, 720)", photo.data)
         camera.stop()
         self.wait_for(lambda: webcam.closed)
         self.assertIsNone(camera.take())
@@ -324,6 +333,19 @@ class CameraTest(unittest.TestCase):
         with mock.patch("pcdeck.camera.KEEP_SECONDS", 0.05):
             Camera(lambda: webcam).preview(240, 135)
             self.wait_for(lambda: webcam.closed)
+
+    def test_encodes_a_smaller_photo(self):
+        from winrt.windows.graphics.imaging import BitmapPixelFormat, SoftwareBitmap
+
+        bitmap = SoftwareBitmap(BitmapPixelFormat.NV12, 1920, 1080)
+        # Come nel programma, in un thread che COM non ha già impostato per l'interfaccia.
+        with ThreadPoolExecutor(1) as thread:
+            data = thread.submit(Webcam.encode, bitmap, PHOTO_BOX, PHOTO_QUALITY).result()
+            full = thread.submit(Webcam.encode, bitmap, (1920, 1080)).result()
+        self.assertEqual(data[:2], b"\xff\xd8")
+        start = data.index(b"\xff\xc0")  # Intestazione con altezza e larghezza.
+        self.assertEqual(data[start + 5 : start + 9], bytes((2, 208, 5, 0)))
+        self.assertLess(len(data), len(full))
 
     def test_reports_a_missing_webcam(self):
         camera = Camera(mock.Mock(side_effect=OSError("nessuna webcam")))

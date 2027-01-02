@@ -80,7 +80,8 @@ nella cartella `Fotocamera` della scheda SD, con data e ora come nome. La ritrov
 
 - Servono la scheda collegata al PC, PC Deck 0.6.0 o successivo e una microSD in FAT32.
 - La webcam si accende quando apri la sezione e si spegne quando esci, o se la scheda si scollega.
-- Le foto sono JPG fino a 1920×1080, secondo la webcam. Sul PC non ne resta nessuna copia.
+- Le foto sono JPG fino a 1280×720, leggere da salvare e da aprire sulla scheda. Sul PC non ne resta
+  nessuna copia.
 - Se l'anteprima è nera, controlla lo sportellino o il tasto che copre la webcam.
 
 ## Misurare il rumore
