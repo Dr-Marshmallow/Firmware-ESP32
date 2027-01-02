@@ -7,6 +7,7 @@
 #include "Display.h"
 #include "Hal.h"
 #include "Microphone.h"
+#include "Speaker.h"
 
 /// Implementazione di Hal per la scheda reale.
 class DeviceHal : public Hal {
@@ -34,10 +35,13 @@ public:
     size_t readMicrophone(int32_t* samples, size_t count) override {
         return microphone_.read(samples, count);
     }
+    bool startSpeaker(AudioSource& source) override { return speaker_.begin(source); }
+    void stopSpeaker() override { speaker_.end(); }
 
 private:
     Display& display_;
     Microphone microphone_;
+    Speaker speaker_;
     Preferences preferences_;
     QueueHandle_t jobs_ = nullptr;  ///< Creata al primo lavoro in sottofondo.
 };

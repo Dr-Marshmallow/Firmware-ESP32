@@ -6,6 +6,7 @@
 #include "GamesApp.h"
 #include "LedApp.h"
 #include "PcDeckApp.h"
+#include "PianoApp.h"
 #include "ScreenSaverApp.h"
 #include "SdCardApp.h"
 #include "SettingsApp.h"
@@ -21,5 +22,6 @@ const AppDescriptor kApps[] = {
     {"sd-card", "SD card", LV_SYMBOL_SD_CARD, makeApp<SdCardApp>},
     {"camera", "Fotocamera", LV_SYMBOL_EYE_OPEN, makeApp<CameraApp>},
     {"sound-meter", "Fonometro", LV_SYMBOL_VOLUME_MAX, makeApp<SoundMeterApp>},
+    {"piano", "Piano", LV_SYMBOL_AUDIO, makeApp<PianoApp>},
 };
 const size_t kAppCount = sizeof(kApps) / sizeof(kApps[0]);

@@ -5,6 +5,17 @@ il [versionamento semantico](https://semver.org/lang/it/).
 
 ## [Non pubblicato]
 
+Si aggiorna solo la scheda.
+
+### Aggiunto
+
+- **Piano**: un pianoforte da suonare con il tocco, anche con due tasti insieme, attraverso un
+  altoparlante collegato alla scheda. Ottava e volume si regolano e restano memorizzati.
+
+### Modificato
+
+- Con nove applicazioni la schermata principale scorre in verticale, dove non ci stanno tutte.
+
 ## [0.11.0] - 2027-01-02
 
 Si aggiornano la scheda e il programma per Windows.

@@ -33,6 +33,7 @@ constexpr int8_t kI2sMclk = 4;
 constexpr int8_t kI2sBclk = 5;
 constexpr int8_t kI2sWs = 7;
 constexpr int8_t kI2sDin = 6;
+constexpr int8_t kI2sDout = 8;
 /// Amplificatore dell'altoparlante: alto lo spegne.
 constexpr uint8_t kAmplifierOff = 1;
 

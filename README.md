@@ -16,6 +16,7 @@ richiede solo una classe e una riga nel registro.
 | **SD card** | Foto della scheda SD, da sfogliare e ingrandire con il tocco |
 | **Fotocamera** | Scatta foto con la webcam del PC e le salva nella scheda SD |
 | **Fonometro** | Decibel misurati dal microfono della scheda e andamento degli ultimi 3 minuti |
+| **Piano** | Pianoforte da suonare con il tocco, con un altoparlante collegato alla scheda |
 
 ### Cambiare stile
 
@@ -94,6 +95,20 @@ quattro volte al secondo, e il grafico degli ultimi 3 minuti con il minimo e il 
 - Sono decibel pesati come l'orecchio umano (curva A). Ogni punto del grafico è la media di un secondo.
 - Sotto i 30 dB si misurerebbe il rumore del microfono stesso: il valore si ferma lì.
 - La misura parte quando apri la sezione e si azzera quando esci. I suoni non vengono registrati.
+
+## Suonare il pianoforte
+
+**Piano** richiede un altoparlante passivo collegato alla presa **Speaker** della scheda, a 2 poli da
+1,25 mm: al massimo 1,5 W con 8 Ω o 2 W con 4 Ω. Collegalo a scheda spenta e non confondere la presa
+con quella della batteria, che è uguale e sta accanto al tasto BOOT.
+
+- La tastiera copre un'ottava, da Do a Do. Con le frecce scegli quale, dalla 2 alla 6: quella del Do
+  centrale è la 4.
+- Si suonano al massimo **due tasti insieme**, quanti ne riconosce il touch. Scorrendo il dito si passa
+  da una nota all'altra.
+- La nota si spegne a poco a poco mentre tieni il tasto e si ferma quando lo lasci.
+- Gli altoparlanti piccoli rendono poco le note gravi. Se il suono gracchia, abbassa il volume.
+- In orizzontale i tasti sono più larghi. Ottava e volume restano memorizzati.
 
 ## Collegare un PC
 
@@ -217,7 +232,7 @@ lib/games/         regole dei giochi, senza grafica
 lib/ui/            stili, schermata principale, cornice comune e font
 lib/screensavers/  screen saver e loro grafica
 lib/photos/        ricerca, lettura, ingrandimento e salvataggio delle foto
-lib/sound/         calcolo dei decibel e storia del fonometro
+lib/sound/         calcolo dei decibel, storia del fonometro e suono del pianoforte
 lib/hal/           interfaccia verso l'hardware e impostazioni
 lib/pc_link/       collegamento con il PC
 companion/         programma per Windows

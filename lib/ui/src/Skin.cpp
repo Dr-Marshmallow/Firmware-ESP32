@@ -78,6 +78,7 @@ const char* appSymbol(const AppDescriptor& app) {
         {"games", UI_SYMBOL_GAMEPAD},    {"settings", UI_SYMBOL_SLIDERS},
         {"led", UI_SYMBOL_DROP},         {"sd-card", UI_SYMBOL_CARD},
         {"camera", UI_SYMBOL_CAMERA},    {"sound-meter", UI_SYMBOL_WAVE},
+        {"piano", UI_SYMBOL_PIANO},
     };
     for (const Symbol& symbol : kSymbols) {
         if (std::strcmp(symbol.id, app.id) == 0) return symbol.symbol;

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 
+#include "AudioSource.h"
 #include "LedLight.h"
 #include "TouchCorrection.h"
 
@@ -68,6 +69,13 @@ public:
     /// Copia i campioni a 32 bit già arrivati, senza aspettarne altri. Va chiamata di continuo:
     /// la scheda ne conserva meno di due decimi di secondo.
     virtual size_t readMicrophone(int32_t* samples, size_t count) = 0;
+
+    static constexpr uint32_t kSpeakerRate = 48000;  ///< Campioni al secondo.
+
+    /// Accende l'altoparlante e riproduce `source`, che deve esistere fino a stopSpeaker().
+    /// Non si usa insieme al microfono. Restituisce false se l'audio non risponde.
+    virtual bool startSpeaker(AudioSource& source) = 0;
+    virtual void stopSpeaker() = 0;
 
     /// Legge un valore dalla memoria permanente, o `fallback` se non esiste.
     virtual int32_t loadInt(const char* key, int32_t fallback) = 0;

@@ -1,4 +1,4 @@
-// Fonometro: livelli, curva A e storia, con suoni generati dal test.
+// Fonometro: livelli, curva A e storia, con suoni generati dal test. Pianoforte: suono delle note.
 
 #include <unity.h>
 
@@ -6,6 +6,7 @@
 #include <cmath>
 #include <vector>
 
+#include "PianoSynth.h"
 #include "SoundMeter.h"
 
 namespace {
@@ -86,6 +87,79 @@ void test_completed_groups_never_change() {
 }
 }  // namespace
 
+std::vector<int16_t> play(PianoSynth& synth, double seconds) {
+    std::vector<int16_t> samples(static_cast<size_t>(seconds * 48000 / 240) * 240);
+    // A blocchi, come sulla scheda.
+    for (size_t i = 0; i < samples.size(); i += 240) synth.render(samples.data() + i, 240);
+    return samples;
+}
+
+double rms(const std::vector<int16_t>& samples) {
+    double sum = 0;
+    for (const int16_t sample : samples) sum += static_cast<double>(sample) * sample;
+    return std::sqrt(sum / static_cast<double>(samples.size()));
+}
+
+/// Ampiezza della componente a `frequency`.
+double tone(const std::vector<int16_t>& samples, double frequency) {
+    double real = 0;
+    double imaginary = 0;
+    for (size_t i = 0; i < samples.size(); ++i) {
+        const double angle = 2 * 3.14159265358979 * frequency * static_cast<double>(i) / 48000;
+        real += samples[i] * std::cos(angle);
+        imaginary += samples[i] * std::sin(angle);
+    }
+    return 2 * std::hypot(real, imaginary) / static_cast<double>(samples.size());
+}
+
+void test_piano_notes_have_the_right_pitch() {
+    for (const int note : {36, 48, 60, 69, 84, 96}) {
+        PianoSynth synth(48000);
+        synth.press(note);
+        play(synth, 0.05);
+        const auto samples = play(synth, 0.5);
+        const double frequency = 440 * std::pow(2, (note - 69) / 12.0);
+        const double level = tone(samples, frequency);
+        TEST_ASSERT_GREATER_THAN(500, static_cast<int>(level));
+        // Più forte dei semitoni vicini.
+        TEST_ASSERT_TRUE(level > 4 * tone(samples, frequency * 1.0595));
+        TEST_ASSERT_TRUE(level > 4 * tone(samples, frequency / 1.0595));
+    }
+}
+
+void test_piano_notes_fade_and_stop_on_release() {
+    PianoSynth synth(48000);
+    TEST_ASSERT_TRUE(rms(play(synth, 0.1)) == 0);
+    synth.press(60);
+    const double start = rms(play(synth, 0.2));
+    play(synth, 0.8);
+    const double later = rms(play(synth, 0.2));
+    TEST_ASSERT_TRUE(later < start * 0.7);
+    TEST_ASSERT_TRUE(later > start * 0.1);
+    synth.release(60);
+    play(synth, 0.8);
+    TEST_ASSERT_TRUE(rms(play(synth, 0.1)) < 2);
+}
+
+void test_piano_volume_and_many_notes_stay_in_range() {
+    PianoSynth quiet(48000);
+    quiet.setVolume(0);
+    play(quiet, 0.2);
+    quiet.press(60);
+    TEST_ASSERT_TRUE(rms(play(quiet, 0.2)) < 2);
+
+    PianoSynth synth(48000);
+    // Più note delle voci disponibili, e più comandi di quelli che la coda contiene.
+    for (int note = 48; note < 100; ++note) synth.press(note);
+    const auto samples = play(synth, 0.5);
+    TEST_ASSERT_TRUE(rms(samples) > 1000);
+    int jump = 0;
+    for (size_t i = 1; i < samples.size(); ++i) {
+        jump = std::max(jump, std::abs(samples[i] - samples[i - 1]));
+    }
+    TEST_ASSERT_LESS_THAN(30000, jump);  // Nessun traboccamento.
+}
+
 void setUp() {}
 void tearDown() {}
 
@@ -95,5 +169,8 @@ int main() {
     RUN_TEST(test_a_weighting_matches_the_standard);
     RUN_TEST(test_history_keeps_the_last_three_minutes);
     RUN_TEST(test_completed_groups_never_change);
+    RUN_TEST(test_piano_notes_have_the_right_pitch);
+    RUN_TEST(test_piano_notes_fade_and_stop_on_release);
+    RUN_TEST(test_piano_volume_and_many_notes_stay_in_range);
     return UNITY_END();
 }

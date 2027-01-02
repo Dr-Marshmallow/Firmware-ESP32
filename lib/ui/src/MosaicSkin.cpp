@@ -29,6 +29,7 @@ lv_color_t tileColor(const char* appId) {
         {"pc-deck", kBlue},    {"screen-saver", kCoral}, {"games", kYellow},
         {"settings", kPlain},  {"led", kViolet},         {"sd-card", kGreen},
         {"camera", lv_color_hex(0xF5A35C)},              {"sound-meter", lv_color_hex(0xF0A3C0)},
+        {"piano", lv_color_hex(0xC5D86D)},
     };
     for (const Tile& tile : kTiles) {
         if (std::strcmp(tile.id, appId) == 0) return tile.color;

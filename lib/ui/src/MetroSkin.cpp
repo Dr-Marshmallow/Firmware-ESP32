@@ -24,6 +24,7 @@ lv_color_t lineColor(const char* appId) {
         {"pc-deck", 0x0B57C2},  {"screen-saver", 0x00705F}, {"games", 0xB01657},
         {"settings", 0x48515E}, {"led", 0xB84A00},          {"sd-card", 0x6338AE},
         {"camera", 0x006F92},   {"sound-meter", 0x7A4A21},
+        {"piano", 0xB3152B},
     };
     for (const Line& line : kLines) {
         if (std::strcmp(line.id, appId) == 0) return lv_color_hex(line.color);

@@ -14,21 +14,26 @@ Le altre schede "CYD" hanno piedinature diverse, anche a parità di dimensioni.
 | Codec audio ES8311 (I2C, stesso bus del touch) | SDA 16, SCL 15 |
 | Audio I2S | MCK 4, BCK 5, WS 7, DIN 6, DOUT 8 |
 | Microfono LMA2718B381 | collegato all'ES8311 |
-| Amplificatore | 1 (attivo basso) |
+| Amplificatore dell'altoparlante | 1 (attivo basso) |
 | microSD (SDMMC) | CLK 38, CMD 40, D0 39, D1 41, D2 48, D3 47 |
 | LED RGB WS2812 | 42 |
 | Tensione batteria (dimezzata) | 9 |
 | Tasto BOOT | 0 |
 | Connettore di espansione | 2, 3, 14, 21 |
 
-Il firmware usa display, touch, microfono, microSD, LED RGB e tensione della batteria, non ancora
-l'altoparlante. I pin già in uso sono in `src/board/Pins.h`.
+Il firmware usa display, touch, microfono, altoparlante, microSD, LED RGB e tensione della batteria.
+I pin già in uso sono in `src/board/Pins.h`.
 
 Note:
 
 - Il pannello IPS richiede l'inversione dei colori.
 - Il touch risponde solo circa 300 ms dopo il reset.
-- L'ES8311 si configura sul bus del touch, quindi solo dal task principale (`src/board/Microphone.cpp`).
+- L'ES8311 si configura sul bus del touch, quindi solo dal task principale (`src/board/Codec.cpp`).
+- Microfono e altoparlante condividono il codec e l'I2S: si usano uno alla volta.
+- La presa dell'altoparlante è a 2 poli da 1,25 mm, per un massimo di 1,5 W con 8 Ω o 2 W con 4 Ω.
+  L'uscita è a ponte: nessuno dei due fili va collegato a massa o a un altro amplificatore.
+- I campioni per l'altoparlante li chiede un task dedicato ogni 5 ms (`src/board/Speaker.cpp`), così
+  la riproduzione non si interrompe mentre l'interfaccia disegna.
 - Il livello del microfono si ricava dalla sua sensibilità, -38 dBV a 94 dB, e dall'amplificazione di
   12 dB: il massimo corrisponde a circa 120 dB (`Hal::kMicrophoneFullScale`).
 - La scheda non ha un accelerometro né altri sensori di orientamento: la rotazione dello

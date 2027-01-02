@@ -421,8 +421,8 @@ void test_every_orientation_can_be_chosen_directly() {
 }
 
 /// Tutto deve stare nello schermo, senza scorrere: vale per le due orientazioni.
+/// La schermata principale invece può scorrere, quando le applicazioni sono tante.
 void test_main_pages_fit_without_scrolling() {
-    checkFits();
     tapLabel("Impostazioni");
     checkFits();
     for (const char* page : {"Stile", "Sistema"}) {
@@ -431,7 +431,7 @@ void test_main_pages_fit_without_scrolling() {
         tapBack();
     }
     tapBack();
-    for (const char* page : {"LED", "Fonometro", "Giochi", "Screen saver"}) {
+    for (const char* page : {"LED", "Fonometro", "Piano", "Giochi", "Screen saver"}) {
         tapLabel(page);
         checkFits();
         tapBack();
@@ -693,6 +693,75 @@ void test_sound_meter_shows_level_and_history() {
     TEST_ASSERT_NOT_NULL(findLabel("Molto forte"));
     tapBack();
     TEST_ASSERT_FALSE(hal.microphoneOn);
+}
+
+/// Volume medio del suono che l'altoparlante sta riproducendo.
+double playedLevel(double seconds) {
+    std::vector<int16_t> samples(static_cast<size_t>(seconds * Hal::kSpeakerRate));
+    hal.speaker->render(samples.data(), samples.size());
+    double sum = 0;
+    for (const int16_t sample : samples) sum += static_cast<double>(sample) * sample;
+    return std::sqrt(sum / static_cast<double>(samples.size()));
+}
+
+void test_piano_plays_the_touched_keys() {
+    hal.speakerWorks = false;
+    tapLabel("Piano");
+    TEST_ASSERT_NOT_NULL(findLabel("non risponde"));
+    tapBack();
+    hal.speakerWorks = true;
+    hal.stored.erase("piano-octave");
+    hal.stored.erase("piano-volume");
+    tapLabel("Piano");
+    TEST_ASSERT_NOT_NULL(hal.speaker);
+    TEST_ASSERT_NOT_NULL(findLabel("Ottava 4"));
+    snapshot("piano");
+    TEST_ASSERT_EQUAL(0, static_cast<int>(playedLevel(0.1)));
+
+    // Due tasti bianchi insieme, poi uno nero.
+    const int white = screenWidth() / 8;
+    spread = 2 * white;
+    touch(white / 2, screenHeight() - 20);
+    TEST_ASSERT_GREATER_THAN(1000, static_cast<int>(playedLevel(0.2)));
+    snapshot("piano-chord");
+    release();
+    spread = 0;
+    playedLevel(1);
+    TEST_ASSERT_LESS_THAN(5, static_cast<int>(playedLevel(0.1)));
+    touch(white, screenHeight() - 100);
+    TEST_ASSERT_GREATER_THAN(1000, static_cast<int>(playedLevel(0.2)));
+    snapshot("piano-black");
+
+    // Uscendo dai tasti la nota si ferma, rientrando riprende.
+    finger = {white, 10};
+    run(50);
+    playedLevel(1);
+    TEST_ASSERT_LESS_THAN(5, static_cast<int>(playedLevel(0.1)));
+    finger = {white, screenHeight() - 20};
+    run(50);
+    TEST_ASSERT_GREATER_THAN(1000, static_cast<int>(playedLevel(0.2)));
+    release();
+    playedLevel(1);
+
+    lv_area_t area;
+    lv_obj_get_coords(sliderAt(0), &area);
+    // Trascinando il volume fin sopra i tasti non si suona.
+    touch(area.x1 + 1, (area.y1 + area.y2) / 2);
+    finger.y = screenHeight() - 20;
+    run(100);
+    TEST_ASSERT_NOT_NULL(findLabel("Ottava 4"));
+    TEST_ASSERT_LESS_THAN(5, static_cast<int>(playedLevel(0.1)));
+    release();
+
+    tapLabel(LV_SYMBOL_RIGHT);
+    tapLabel(LV_SYMBOL_RIGHT);
+    TEST_ASSERT_NOT_NULL(findLabel("Ottava 6"));
+    tapLabel(LV_SYMBOL_RIGHT);
+    TEST_ASSERT_NOT_NULL(findLabel("Ottava 6"));
+    tapBack();
+    TEST_ASSERT_NULL(hal.speaker);
+    TEST_ASSERT_EQUAL(6, hal.stored["piano-octave"]);
+    TEST_ASSERT_LESS_THAN(20, hal.stored["piano-volume"]);
 }
 
 void test_sd_card_browses_and_zooms_photos() {
@@ -1034,6 +1103,7 @@ void runStyled() {
     RUN_TEST(test_led_color_and_intensity);
     RUN_TEST(test_camera_shoots_and_saves);
     RUN_TEST(test_sound_meter_shows_level_and_history);
+    RUN_TEST(test_piano_plays_the_touched_keys);
     RUN_TEST(test_sd_card_browses_and_zooms_photos);
     RUN_TEST(test_tetris_plays_and_remembers_the_best_score);
     RUN_TEST(test_minesweeper_reveals_and_flags);

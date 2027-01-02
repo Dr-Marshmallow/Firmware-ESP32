@@ -65,6 +65,14 @@ public:
         return count;
     }
 
+    bool startSpeaker(AudioSource& source) override {
+        speaker = speakerWorks ? &source : nullptr;
+        return speakerWorks;
+    }
+    void stopSpeaker() override { speaker = nullptr; }
+
+    bool speakerWorks = true;
+    AudioSource* speaker = nullptr;  ///< Il suono in riproduzione.
     bool microphoneWorks = true;
     bool microphoneOn = false;
     std::deque<int32_t> sound;  ///< Campioni che il microfono deve ancora consegnare.
